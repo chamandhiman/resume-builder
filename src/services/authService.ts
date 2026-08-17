@@ -1,6 +1,6 @@
-// authService.ts
-// Firebase-ready authentication service stub
-// Replace with Firebase Auth implementation when ready
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signInWithPopup, GoogleAuthProvider, signOut, sendPasswordResetEmail } from 'firebase/auth';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { initFirebase, getFirebaseAuth, getFirebaseDb } from '../lib/firebase';
 
 export interface AuthUser {
   uid: string;
@@ -12,35 +12,65 @@ export interface AuthUser {
 
 export interface AuthService {
   getCurrentUser(): AuthUser | null;
-  signIn(email: string, password: string): Promise<AuthUser>;
-  signUp(email: string, password: string, name: string): Promise<AuthUser>;
+  signInWithEmail(email: string, password: string): Promise<AuthUser>;
+  signUpWithEmail(email: string, password: string, name: string): Promise<AuthUser>;
+  signInWithGoogle(): Promise<AuthUser>;
   signOut(): Promise<void>;
+  sendPasswordResetEmail(email: string): Promise<void>;
   onAuthStateChanged(callback: (user: AuthUser | null) => void): () => void;
 }
 
-// Mock implementation – replace with Firebase Auth
-const mockUser: AuthUser = {
-  uid: 'local-user-1',
-  email: 'chaman.dhiman@email.com',
-  displayName: 'Chaman Dhiman',
-  isPremium: false,
-};
+function mapFirebaseUser(user: any): AuthUser | null {
+  if (!user) return null;
+  return {
+    uid: user.uid,
+    email: user.email ?? '',
+    displayName: user.displayName ?? '',
+    photoURL: user.photoURL ?? undefined,
+    isPremium: false,
+  };
+}
 
 export const authService: AuthService = {
   getCurrentUser() {
-    return mockUser;
+    const auth = getFirebaseAuth();
+    return mapFirebaseUser(auth.currentUser);
   },
-  async signIn(_email, _password) {
-    return mockUser;
+
+  async signInWithEmail(email: string, password: string) {
+    const auth = getFirebaseAuth();
+    const credential = await signInWithEmailAndPassword(auth, email, password);
+    return mapFirebaseUser(credential.user)!;
   },
-  async signUp(_email, _password, _name) {
-    return mockUser;
+
+  async signUpWithEmail(email: string, password: string, name: string) {
+    const auth = getFirebaseAuth();
+    const credential = await createUserWithEmailAndPassword(auth, email, password);
+    await updateProfile(credential.user, { displayName: name });
+    return mapFirebaseUser(credential.user)!;
   },
+
+  async signInWithGoogle() {
+    const auth = getFirebaseAuth();
+    const provider = new GoogleAuthProvider();
+    const credential = await signInWithPopup(auth, provider);
+    return mapFirebaseUser(credential.user)!;
+  },
+
   async signOut() {
-    // noop
+    const auth = getFirebaseAuth();
+    await signOut(auth);
   },
+
+  async sendPasswordResetEmail(email: string) {
+    const auth = getFirebaseAuth();
+    await sendPasswordResetEmail(auth, email);
+  },
+
   onAuthStateChanged(callback) {
-    callback(mockUser);
-    return () => {};
+    const auth = getFirebaseAuth();
+    return onAuthStateChanged(auth, (user: any) => {
+      callback(mapFirebaseUser(user));
+    });
   },
 };

@@ -1,0 +1,49 @@
+/* Scoped resume document styles - isolated from app theme */
+.resume-stage {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 0;
+  width: 100%;
+}
+
+.resume-page {
+  width: 210mm;
+  min-height: 297mm;
+  background: #ffffff;
+  color: #111111;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+  border-radius: 2px;
+  overflow: hidden;
+  -webkit-print-color-adjust: exact;
+  position: relative;
+}
+
+.resume-page * {
+  box-sizing: border-box;
+}
+
+/* Default resume variables can be overridden by templates */
+.resume-page {
+  --resume-background: #ffffff;
+  --resume-text: #111111;
+  --resume-heading: #111111;
+  --resume-muted: #666666;
+  --resume-accent: #DFFF00;
+}
+
+.resume-page h1,
+.resume-page h2,
+.resume-page h3,
+.resume-page h4 {
+  color: var(--resume-heading);
+  margin: 0;
+}
+
+.resume-page .muted {
+  color: var(--resume-muted) !important;
+}
+
+@media print {
+  .resume-page { box-shadow: none; }
+}

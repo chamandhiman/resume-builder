@@ -1,5 +1,6 @@
 import { ResumeData } from '../types';
 import { defaultResumeData } from '../data/defaultResume';
+import { validateResumeData } from './validation';
 
 const STORAGE_KEY = 'loveable_resume_data';
 const RESUMES_LIST_KEY = 'loveable_resumes_list';
@@ -8,10 +9,9 @@ export const resumeStorage = {
   save(data: ResumeData): void {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      // Also save to list
       const list = this.getList();
       const idx = list.findIndex((r) => r.id === data.id);
-      const meta = { id: data.id, name: data.name, title: data.title, updatedAt: Date.now() };
+      const meta = { id: data.id, name: data.personalInfo.fullName, title: data.personalInfo.jobTitle, updatedAt: Date.now() };
       if (idx >= 0) {
         list[idx] = meta;
       } else {
@@ -23,17 +23,18 @@ export const resumeStorage = {
     }
   },
 
-  load(id?: string): ResumeData {
+  load(): ResumeData {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as ResumeData;
-        if (!id || parsed.id === id) return parsed;
+        const parsed = JSON.parse(raw) as unknown;
+        const validated = validateResumeData(parsed);
+        if (validated.personalInfo && validated.templateId) return validated;
       }
     } catch (err) {
       console.error('resumeStorage.load failed:', err);
     }
-    return { ...defaultResumeData };
+    return { ...defaultResumeData, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
   },
 
   delete(id: string): void {
@@ -57,6 +58,18 @@ export const resumeStorage = {
       // ignore
     }
     return [];
+  },
+
+  hasLocalResume(): boolean {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw) as unknown;
+      const validated = validateResumeData(parsed);
+      return !!(validated.personalInfo && validated.templateId);
+    } catch {
+      return false;
+    }
   },
 
   clear(): void {

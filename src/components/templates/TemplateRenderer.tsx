@@ -11,23 +11,20 @@ import ModernExecutiveTemplate from './ModernExecutiveTemplate';
 
 interface TemplateRendererProps {
   templateId: string;
-  data: ResumeData;
-  onDataChange: (updater: (prev: ResumeData) => ResumeData) => void;
+  resume: ResumeData;
 }
 
-const TemplateRenderer: React.FC<TemplateRendererProps> = ({ templateId, data, onDataChange }) => {
-  const props = { data, onDataChange };
-
+const TemplateRenderer: React.FC<TemplateRendererProps> = ({ templateId, resume }) => {
   switch (templateId) {
-    case 'neon-pro': return <NeonProTemplate {...props} />;
-    case 'modern-minimal': return <ModernMinimalTemplate {...props} />;
-    case 'classic-clean': return <ClassicCleanTemplate {...props} />;
-    case 'professional': return <ProfessionalTemplate {...props} />;
-    case 'executive-elite': return <ExecutiveEliteTemplate {...props} />;
-    case 'creative-edge': return <CreativeEdgeTemplate {...props} />;
-    case 'tech-professional': return <TechProfessionalTemplate {...props} />;
-    case 'modern-executive': return <ModernExecutiveTemplate {...props} />;
-    default: return <NeonProTemplate {...props} />;
+    case 'neon-pro': return <NeonProTemplate resume={resume} />;
+    case 'modern-minimal': return <ModernMinimalTemplate resume={resume} />;
+    case 'classic-clean': return <ClassicCleanTemplate resume={resume} />;
+    case 'professional': return <ProfessionalTemplate resume={resume} />;
+    case 'executive-elite': return <ExecutiveEliteTemplate resume={resume} />;
+    case 'creative-edge': return <CreativeEdgeTemplate resume={resume} />;
+    case 'tech-professional': return <TechProfessionalTemplate resume={resume} />;
+    case 'modern-executive': return <ModernExecutiveTemplate resume={resume} />;
+    default: return <NeonProTemplate resume={resume} />;
   }
 };
 

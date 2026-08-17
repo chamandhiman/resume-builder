@@ -1,0 +1,73 @@
+import { ResumeData } from '../types';
+import { initFirebase, getFirebaseDb } from '../lib/firebase';
+import { doc, setDoc, getDoc, deleteDoc, collection, getDocs, query, where, serverTimestamp } from 'firebase/firestore';
+
+const COLLECTION_PATH = (userId: string) => `users/${userId}/resumes`;
+
+export interface CloudResumeMeta {
+  id: string;
+  title: string;
+  templateId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const cloudResumeService = {
+  async createCloudResume(userId: string, resume: ResumeData): Promise<string> {
+    const { db } = getFirebaseDb();
+    const ref = doc(collection(db, COLLECTION_PATH(userId)));
+    const id = ref.id;
+    await setDoc(ref, {
+      id,
+      title: resume.personalInfo.fullName,
+      templateId: resume.templateId,
+      resumeData: JSON.parse(JSON.stringify(resume)),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return id;
+  },
+
+  async getCloudResumes(userId: string): Promise<CloudResumeMeta[]> {
+    const { db } = getFirebaseDb();
+    const q = query(collection(db, COLLECTION_PATH(userId)));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map((d: any) => {
+      const data = d.data() as any;
+      return {
+        id: data.id ?? d.id,
+        title: data.title ?? 'Untitled Resume',
+        templateId: data.templateId ?? 'neon-pro',
+        createdAt: data.createdAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
+        updatedAt: data.updatedAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
+      };
+    });
+  },
+
+  async getCloudResume(userId: string, resumeId: string): Promise<ResumeData | null> {
+    const { db } = getFirebaseDb();
+    const ref = doc(db, COLLECTION_PATH(userId), resumeId);
+    const snapshot = await getDoc(ref);
+    if (!snapshot.exists()) return null;
+    const data = snapshot.data() as any;
+    return (data.resumeData as ResumeData) ?? null;
+  },
+
+  async saveCloudResume(userId: string, resume: ResumeData): Promise<void> {
+    const { db } = getFirebaseDb();
+    const ref = doc(db, COLLECTION_PATH(userId), resume.id);
+    await setDoc(ref, {
+      id: resume.id,
+      title: resume.personalInfo.fullName,
+      templateId: resume.templateId,
+      resumeData: JSON.parse(JSON.stringify(resume)),
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+  },
+
+  async deleteCloudResume(userId: string, resumeId: string): Promise<void> {
+    const { db } = getFirebaseDb();
+    const ref = doc(db, COLLECTION_PATH(userId), resumeId);
+    await deleteDoc(ref);
+  },
+};

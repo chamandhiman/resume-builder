@@ -1,143 +1,62 @@
-// exportService.ts
-// Handles PDF, DOCX, TXT, HTML exports
-
 import { ResumeData, ExportFormat } from '../types';
+import { exportPDF } from './export/pdfExportService';
+import { exportDOCX } from './export/docxExportService';
+import { sanitizeFileName } from './export/fileName';
+
+export interface ExportResult {
+  success: boolean;
+  error?: string;
+}
 
 export const exportService = {
-  async exportPDF(resumeElement: HTMLElement, fileName: string): Promise<void> {
-    const { default: html2canvas } = await import('html2canvas');
-    const { default: jsPDF } = await import('jspdf');
+  async export(format: ExportFormat, data: ResumeData, element: HTMLElement | null, fileName = 'resume'): Promise<ExportResult> {
+    try {
+      if (!data || !data.personalInfo) {
+        return { success: false, error: 'Invalid resume data.' };
+      }
 
-    const canvas = await html2canvas(resumeElement, {
-      scale: 2,
-      useCORS: true,
-      allowTaint: true,
-      backgroundColor: '#ffffff',
-    });
+      const hasContent = [
+        data.summary,
+        ...data.experience.map((e: any) => e.company),
+        ...data.education.map((e: any) => e.institution),
+        ...data.skills.map((s: any) => s.name),
+      ].some(Boolean);
 
-    const imgData = canvas.toDataURL('image/png');
-    const pdf = new jsPDF({
-      orientation: 'portrait',
-      unit: 'mm',
-      format: 'a4',
-    });
+      if (!hasContent) {
+        return { success: false, error: 'Add some resume content before downloading.' };
+      }
 
-    const pageWidth = pdf.internal.pageSize.getWidth();
-    const pageHeight = pdf.internal.pageSize.getHeight();
-    const imgWidth = pageWidth;
-    const imgHeight = (canvas.height * pageWidth) / canvas.width;
+      const safeName = sanitizeFileName(fileName || data.personalInfo.fullName || 'resume');
 
-    let heightLeft = imgHeight;
-    let position = 0;
-
-    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
-    heightLeft -= pageHeight;
-
-    while (heightLeft >= 0) {
-      position = heightLeft - imgHeight;
-      pdf.addPage();
-      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
-      heightLeft -= pageHeight;
+      switch (format) {
+        case 'pdf':
+          if (!element) return { success: false, error: 'Resume element required for PDF export.' };
+          await exportPDF(data, element, safeName);
+          return { success: true };
+        case 'docx':
+          await exportDOCX(data, safeName);
+          return { success: true };
+        case 'txt':
+          exportService.exportTXT(data, safeName);
+          return { success: true };
+        case 'html':
+          exportService.exportHTML(data, safeName);
+          return { success: true };
+        default:
+          return { success: false, error: `Unsupported export format: ${format}` };
+      }
+    } catch (err) {
+      return { success: false, error: 'Unable to generate the file. Please try again.' };
     }
-
-    pdf.save(`${fileName}.pdf`);
-  },
-
-  async exportDOCX(data: ResumeData, fileName: string): Promise<void> {
-    const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, BorderStyle } = await import('docx');
-    const { saveAs } = await import('file-saver');
-
-    const skillsText = data.skills.map((s) => `${s.name} (${'★'.repeat(s.level)}${'☆'.repeat(5 - s.level)})`).join(' • ');
-
-    const experienceParas = data.experience.flatMap((exp) => [
-      new Paragraph({
-        children: [
-          new TextRun({ text: exp.title, bold: true, size: 24 }),
-          new TextRun({ text: ` — ${exp.company}`, size: 24 }),
-          new TextRun({ text: `  ${exp.startDate} – ${exp.endDate}`, italics: true, size: 20 }),
-        ],
-        spacing: { before: 200 },
-      }),
-      ...exp.bullets.map(
-        (b) =>
-          new Paragraph({
-            text: `• ${b}`,
-            indent: { left: 360 },
-            spacing: { before: 60 },
-          })
-      ),
-    ]);
-
-    const educationParas = data.education.flatMap((edu) => [
-      new Paragraph({
-        children: [
-          new TextRun({ text: edu.degree, bold: true, size: 24 }),
-          new TextRun({ text: ` — ${edu.school}`, size: 24 }),
-          new TextRun({ text: `  ${edu.startDate} – ${edu.endDate}`, italics: true, size: 20 }),
-        ],
-        spacing: { before: 200 },
-      }),
-    ]);
-
-    const doc = new Document({
-      sections: [
-        {
-          properties: {},
-          children: [
-            new Paragraph({
-              text: data.name,
-              heading: HeadingLevel.HEADING_1,
-              alignment: AlignmentType.CENTER,
-            }),
-            new Paragraph({
-              text: data.title,
-              alignment: AlignmentType.CENTER,
-              spacing: { after: 200 },
-            }),
-            new Paragraph({
-              children: [
-                new TextRun(`📧 ${data.contact.email}  `),
-                new TextRun(`📞 ${data.contact.phone}  `),
-                new TextRun(`📍 ${data.contact.location}`),
-              ],
-              alignment: AlignmentType.CENTER,
-              spacing: { after: 300 },
-            }),
-            new Paragraph({ text: 'PROFESSIONAL SUMMARY', heading: HeadingLevel.HEADING_2 }),
-            new Paragraph({ text: data.summary, spacing: { after: 200 } }),
-            new Paragraph({ text: 'SKILLS', heading: HeadingLevel.HEADING_2 }),
-            new Paragraph({ text: skillsText, spacing: { after: 200 } }),
-            new Paragraph({ text: 'EXPERIENCE', heading: HeadingLevel.HEADING_2 }),
-            ...experienceParas,
-            new Paragraph({ text: 'EDUCATION', heading: HeadingLevel.HEADING_2, spacing: { before: 300 } }),
-            ...educationParas,
-            new Paragraph({ text: 'CERTIFICATIONS', heading: HeadingLevel.HEADING_2, spacing: { before: 300 } }),
-            ...data.certifications.map(
-              (c) =>
-                new Paragraph({
-                  children: [
-                    new TextRun({ text: c.name, bold: true }),
-                    new TextRun(` — ${c.issuer}, ${c.date}`),
-                  ],
-                  spacing: { before: 100 },
-                })
-            ),
-          ],
-        },
-      ],
-    });
-
-    const blob = await Packer.toBlob(doc);
-    saveAs(blob, `${fileName}.docx`);
   },
 
   exportTXT(data: ResumeData, fileName: string): void {
     const lines: string[] = [
-      data.name.toUpperCase(),
-      data.title,
+      data.personalInfo.fullName.toUpperCase(),
+      data.personalInfo.jobTitle,
       '',
-      `Email: ${data.contact.email} | Phone: ${data.contact.phone} | Location: ${data.contact.location}`,
-      `LinkedIn: ${data.contact.linkedin} | GitHub: ${data.contact.github}`,
+      `Email: ${data.personalInfo.email} | Phone: ${data.personalInfo.phone} | Location: ${data.personalInfo.location}`,
+      `LinkedIn: ${data.personalInfo.linkedin} | GitHub: ${data.personalInfo.github}`,
       '',
       '─'.repeat(60),
       'PROFESSIONAL SUMMARY',
@@ -147,38 +66,38 @@ export const exportService = {
       '─'.repeat(60),
       'SKILLS',
       '─'.repeat(60),
-      data.skills.map((s) => `• ${s.name}`).join('\n'),
+      data.skills.map((s: any) => `• ${s.name}`).join('\n'),
       '',
       '─'.repeat(60),
       'EXPERIENCE',
       '─'.repeat(60),
-      ...data.experience.flatMap((exp) => [
-        `${exp.title} — ${exp.company} (${exp.startDate} – ${exp.endDate})`,
-        ...exp.bullets.map((b) => `  • ${b}`),
+      ...data.experience.flatMap((exp: any) => [
+        `${exp.position} — ${exp.company} (${exp.startDate} – ${exp.current ? 'Present' : exp.endDate})`,
+        ...exp.description.map((b: any) => `  • ${b}`),
         '',
       ]),
       '─'.repeat(60),
       'EDUCATION',
       '─'.repeat(60),
-      ...data.education.map((edu) => `${edu.degree} — ${edu.school} (${edu.startDate} – ${edu.endDate})${edu.gpa ? ' | GPA: ' + edu.gpa : ''}`),
+      ...data.education.map((edu: any) => `${edu.degree} — ${edu.institution} (${edu.startDate ?? ''} – ${edu.endDate ?? ''})`),
       '',
       '─'.repeat(60),
       'PROJECTS',
       '─'.repeat(60),
-      ...data.projects.flatMap((p) => [
+      ...data.projects.flatMap((p: any) => [
         `${p.name}${p.url ? ' — ' + p.url : ''}`,
-        ...p.bullets.map((b) => `  • ${b}`),
+        ...(p.description ? [p.description] : []),
         '',
       ]),
       '─'.repeat(60),
       'CERTIFICATIONS',
       '─'.repeat(60),
-      ...data.certifications.map((c) => `• ${c.name} — ${c.issuer} (${c.date})`),
+      ...data.certifications.map((c: any) => `• ${c.name} — ${c.issuer} (${c.date})`),
       '',
       '─'.repeat(60),
       'LANGUAGES',
       '─'.repeat(60),
-      ...data.languages.map((l) => `• ${l.language}: ${l.proficiency}`),
+      ...data.languages.map((l: any) => `• ${l.name}: ${l.proficiency}`),
     ];
 
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
@@ -196,7 +115,7 @@ export const exportService = {
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>${data.name} — Resume</title>
+<title>${data.personalInfo.fullName} — Resume</title>
 <style>
   body { font-family: 'Segoe UI', Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #1a1a1a; }
   h1 { font-size: 2.2rem; margin: 0; }
@@ -213,25 +132,25 @@ export const exportService = {
 </style>
 </head>
 <body>
-<h1>${data.name}</h1>
-<p class="subtitle">${data.title}</p>
-<p class="contact">${data.contact.email} | ${data.contact.phone} | ${data.contact.location}</p>
-<p class="contact">${data.contact.linkedin} | ${data.contact.github}</p>
+<h1>${data.personalInfo.fullName}</h1>
+<p class="subtitle">${data.personalInfo.jobTitle}</p>
+<p class="contact">${data.personalInfo.email} | ${data.personalInfo.phone} | ${data.personalInfo.location}</p>
+<p class="contact">${data.personalInfo.linkedin} | ${data.personalInfo.github}</p>
 
 <h2>Professional Summary</h2>
 <p>${data.summary}</p>
 
 <h2>Skills</h2>
-<div class="skills-grid">${data.skills.map((s) => `<span class="skill-tag">${s.name}</span>`).join('')}</div>
+<div class="skills-grid">${data.skills.map((s: any) => `<span class="skill-tag">${s.name}</span>`).join('')}</div>
 
 <h2>Experience</h2>
 ${data.experience
   .map(
-    (exp) => `
+    (exp: any) => `
 <div class="exp-item">
-  <div class="exp-header"><span>${exp.title}</span><span>${exp.startDate} – ${exp.endDate}</span></div>
+  <div class="exp-header"><span>${exp.position}</span><span>${exp.startDate} – ${exp.current ? 'Present' : exp.endDate}</span></div>
   <div class="exp-company">${exp.company}</div>
-  <ul>${exp.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>
+  <ul>${exp.description.map((b: any) => `<li>${b}</li>`).join('')}</ul>
 </div>`
   )
   .join('')}
@@ -239,10 +158,10 @@ ${data.experience
 <h2>Education</h2>
 ${data.education
   .map(
-    (edu) => `
+    (edu: any) => `
 <div class="exp-item">
-  <div class="exp-header"><span>${edu.degree}</span><span>${edu.startDate} – ${edu.endDate}</span></div>
-  <div class="exp-company">${edu.school}${edu.gpa ? ' | GPA: ' + edu.gpa : ''}</div>
+  <div class="exp-header"><span>${edu.degree}</span><span>${edu.startDate ?? ''} – ${edu.endDate ?? ''}</span></div>
+  <div class="exp-company">${edu.institution}${edu.field ? ' · ' + edu.field : ''}</div>
 </div>`
   )
   .join('')}
@@ -250,19 +169,20 @@ ${data.education
 <h2>Projects</h2>
 ${data.projects
   .map(
-    (p) => `
+    (p: any) => `
 <div class="exp-item">
   <div class="exp-header"><span>${p.name}</span>${p.url ? `<a href="https://${p.url}" target="_blank">${p.url}</a>` : ''}</div>
-  <ul>${p.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>
+  <div>${p.description}</div>
+  <div>${p.technologies?.map((t: any) => `<span class="skill-tag">${t}</span>`).join(' ') ?? ''}</div>
 </div>`
   )
   .join('')}
 
 <h2>Certifications</h2>
-<ul>${data.certifications.map((c) => `<li><strong>${c.name}</strong> — ${c.issuer} (${c.date})</li>`).join('')}</ul>
+<ul>${data.certifications.map((c: any) => `<li><strong>${c.name}</strong> — ${c.issuer} (${c.date})</li>`).join('')}</ul>
 
 <h2>Languages</h2>
-<ul>${data.languages.map((l) => `<li>${l.language}: ${l.proficiency}</li>`).join('')}</ul>
+<ul>${data.languages.map((l: any) => `<li>${l.name}: ${l.proficiency}</li>`).join('')}</ul>
 </body>
 </html>`;
 
@@ -273,23 +193,5 @@ ${data.projects
     a.download = `${fileName}.html`;
     a.click();
     URL.revokeObjectURL(url);
-  },
-
-  async export(format: ExportFormat, data: ResumeData, element: HTMLElement | null, fileName = 'resume'): Promise<void> {
-    switch (format) {
-      case 'pdf':
-        if (!element) throw new Error('Resume element required for PDF export');
-        await this.exportPDF(element, fileName);
-        break;
-      case 'docx':
-        await this.exportDOCX(data, fileName);
-        break;
-      case 'txt':
-        this.exportTXT(data, fileName);
-        break;
-      case 'html':
-        this.exportHTML(data, fileName);
-        break;
-    }
   },
 };

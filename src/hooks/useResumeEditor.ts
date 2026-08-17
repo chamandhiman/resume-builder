@@ -1,13 +1,11 @@
 import { useState, useCallback, useRef } from 'react';
 import { ResumeData } from '../types';
-import { resumeStorage } from '../services/resumeStorage';
 
 const MAX_HISTORY = 50;
 
 export function useResumeEditor(initialData: ResumeData) {
   const [history, setHistory] = useState<ResumeData[]>([initialData]);
   const [historyIndex, setHistoryIndex] = useState(0);
-  const [isDirty, setIsDirty] = useState(false);
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentData = history[historyIndex];
@@ -22,18 +20,6 @@ export function useResumeEditor(initialData: ResumeData) {
       return newHistory;
     });
     setHistoryIndex((prev) => Math.min(prev + 1, MAX_HISTORY - 1));
-    setIsDirty(true);
-
-    // Debounced auto-save
-    if (saveTimeout.current) clearTimeout(saveTimeout.current);
-    saveTimeout.current = setTimeout(() => {
-      setHistory((h) => {
-        const idx = Math.min(historyIndex + 1, h.length - 1);
-        resumeStorage.save(h[idx]);
-        return h;
-      });
-      setIsDirty(false);
-    }, 1500);
   }, [historyIndex]);
 
   const undo = useCallback(() => {
@@ -47,5 +33,15 @@ export function useResumeEditor(initialData: ResumeData) {
   const canUndo = historyIndex > 0;
   const canRedo = historyIndex < history.length - 1;
 
-  return { data: currentData, updateData, undo, redo, canUndo, canRedo, isDirty };
+  const replaceData = useCallback((newData: ResumeData) => {
+    setHistory((prev) => {
+      const newHistory = prev.slice(0, historyIndex + 1);
+      newHistory.push(newData);
+      if (newHistory.length > MAX_HISTORY) newHistory.shift();
+      return newHistory;
+    });
+    setHistoryIndex((prev) => Math.min(prev + 1, MAX_HISTORY - 1));
+  }, [historyIndex]);
+
+  return { data: currentData, updateData, replaceData, undo, redo, canUndo, canRedo };
 }

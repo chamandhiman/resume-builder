@@ -7,4 +7,10 @@ export default defineConfig({
     port: 5173,
     open: true,
   },
+  build: {
+    target: 'es2022',
+  },
+  esbuild: {
+    target: 'es2022',
+  },
 })

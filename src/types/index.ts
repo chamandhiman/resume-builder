@@ -1,74 +1,96 @@
-export interface ContactInfo {
+export interface PersonalInfo {
+  fullName: string;
+  jobTitle: string;
   email: string;
   phone: string;
   location: string;
-  linkedin: string;
-  github: string;
+  linkedin?: string;
+  github?: string;
   website?: string;
+  photo?: string;
 }
 
-export interface SkillItem {
-  name: string;
-  level: number; // 1-5
-}
-
-export interface ExperienceItem {
+export interface Experience {
   id: string;
-  title: string;
   company: string;
+  position: string;
+  location?: string;
   startDate: string;
-  endDate: string;
+  endDate?: string;
   current: boolean;
-  bullets: string[];
+  description: string[];
 }
 
-export interface EducationItem {
+export interface Education {
   id: string;
+  institution: string;
   degree: string;
-  school: string;
-  startDate: string;
-  endDate: string;
-  gpa?: string;
-  highlights?: string[];
+  field?: string;
+  startDate?: string;
+  endDate?: string;
+  description?: string;
 }
 
-export interface ProjectItem {
+export interface Skill {
   id: string;
   name: string;
-  url?: string;
+  level?: number;
+}
+
+export interface Project {
+  id: string;
+  name: string;
   description: string;
-  bullets: string[];
   technologies?: string[];
-}
-
-export interface CertificationItem {
-  id: string;
-  name: string;
-  issuer: string;
-  date: string;
   url?: string;
 }
 
-export interface LanguageItem {
+export interface Certification {
   id: string;
-  language: string;
-  proficiency: string;
+  name: string;
+  issuer?: string;
+  date?: string;
+  url?: string;
+}
+
+export interface Language {
+  id: string;
+  name: string;
+  proficiency?: string;
 }
 
 export interface ResumeData {
   id: string;
-  name: string;
-  title: string;
+  templateId: string;
+  personalInfo: PersonalInfo;
   summary: string;
-  contact: ContactInfo;
-  skills: SkillItem[];
-  experience: ExperienceItem[];
-  education: EducationItem[];
-  projects: ProjectItem[];
-  certifications: CertificationItem[];
-  languages: LanguageItem[];
-  photo?: string;
+  experience: Experience[];
+  education: Education[];
+  skills: Skill[];
+  projects: Project[];
+  certifications: Certification[];
+  languages: Language[];
+  createdAt: string;
+  updatedAt: string;
 }
+
+export type TemplateComponent = (props: { resume: ResumeData }) => unknown;
+
+export type TemplateIndustry =
+  | 'Technology'
+  | 'Software Engineering'
+  | 'UX/UI'
+  | 'Marketing'
+  | 'Finance'
+  | 'Healthcare'
+  | 'Education'
+  | 'Engineering'
+  | 'Sales'
+  | 'Management'
+  | 'Legal'
+  | 'Hospitality'
+  | 'Business'
+  | 'Design';
 
 export interface Template {
   id: string;
@@ -80,6 +102,8 @@ export interface Template {
   description: string;
   tags: string[];
   accentColor: string;
+  industries: TemplateIndustry[];
+  component: TemplateComponent;
 }
 
 export type TemplateCategory =
@@ -111,4 +135,8 @@ export interface EditorState {
   historyIndex: number;
   history: ResumeData[];
   isDirty: boolean;
+}
+
+export function generateId(prefix = 'id'): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
