@@ -8,6 +8,12 @@ export interface ExportResult {
   error?: string;
 }
 
+function stripHtml(html: string | undefined | null): string {
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html || '';
+  return tmp.textContent || tmp.innerText || '';
+}
+
 export const exportService = {
   async export(format: ExportFormat, data: ResumeData, element: HTMLElement | null, fileName = 'resume'): Promise<ExportResult> {
     try {
@@ -52,52 +58,52 @@ export const exportService = {
 
   exportTXT(data: ResumeData, fileName: string): void {
     const lines: string[] = [
-      data.personalInfo.fullName.toUpperCase(),
-      data.personalInfo.jobTitle,
+      stripHtml(data.personalInfo.fullName).toUpperCase(),
+      stripHtml(data.personalInfo.jobTitle),
       '',
-      `Email: ${data.personalInfo.email} | Phone: ${data.personalInfo.phone} | Location: ${data.personalInfo.location}`,
-      `LinkedIn: ${data.personalInfo.linkedin} | GitHub: ${data.personalInfo.github}`,
+      `Email: ${stripHtml(data.personalInfo.email)} | Phone: ${stripHtml(data.personalInfo.phone)} | Location: ${stripHtml(data.personalInfo.location)}`,
+      `LinkedIn: ${stripHtml(data.personalInfo.linkedin)} | GitHub: ${stripHtml(data.personalInfo.github)}`,
       '',
       '─'.repeat(60),
       'PROFESSIONAL SUMMARY',
       '─'.repeat(60),
-      data.summary,
+      stripHtml(data.summary),
       '',
       '─'.repeat(60),
       'SKILLS',
       '─'.repeat(60),
-      data.skills.map((s: any) => `• ${s.name}`).join('\n'),
+      data.skills.map((s: any) => `• ${stripHtml(s.name)}`).join('\n'),
       '',
       '─'.repeat(60),
       'EXPERIENCE',
       '─'.repeat(60),
       ...data.experience.flatMap((exp: any) => [
-        `${exp.position} — ${exp.company} (${exp.startDate} – ${exp.current ? 'Present' : exp.endDate})`,
-        ...exp.description.map((b: any) => `  • ${b}`),
+        `${stripHtml(exp.position)} — ${stripHtml(exp.company)} (${exp.startDate} – ${exp.current ? 'Present' : exp.endDate})`,
+        ...exp.description.map((b: any) => `  • ${stripHtml(b)}`),
         '',
       ]),
       '─'.repeat(60),
       'EDUCATION',
       '─'.repeat(60),
-      ...data.education.map((edu: any) => `${edu.degree} — ${edu.institution} (${edu.startDate ?? ''} – ${edu.endDate ?? ''})`),
+      ...data.education.map((edu: any) => `${stripHtml(edu.degree)} — ${stripHtml(edu.institution)} (${edu.startDate ?? ''} – ${edu.endDate ?? ''})`),
       '',
       '─'.repeat(60),
       'PROJECTS',
       '─'.repeat(60),
       ...data.projects.flatMap((p: any) => [
-        `${p.name}${p.url ? ' — ' + p.url : ''}`,
-        ...(p.description ? [p.description] : []),
+        `${stripHtml(p.name)}${p.url ? ' — ' + p.url : ''}`,
+        ...(p.description ? [stripHtml(p.description)] : []),
         '',
       ]),
       '─'.repeat(60),
       'CERTIFICATIONS',
       '─'.repeat(60),
-      ...data.certifications.map((c: any) => `• ${c.name} — ${c.issuer} (${c.date})`),
+      ...data.certifications.map((c: any) => `• ${stripHtml(c.name)} — ${stripHtml(c.issuer)} (${c.date})`),
       '',
       '─'.repeat(60),
       'LANGUAGES',
       '─'.repeat(60),
-      ...data.languages.map((l: any) => `• ${l.name}: ${l.proficiency}`),
+      ...data.languages.map((l: any) => `• ${stripHtml(l.name)}: ${l.proficiency}`),
     ];
 
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
@@ -110,12 +116,18 @@ export const exportService = {
   },
 
   exportHTML(data: ResumeData, fileName: string): void {
+    const escapeHtml = (text: string | undefined | null): string => {
+      const div = document.createElement('div');
+      div.textContent = text || '';
+      return div.innerHTML;
+    };
+
     const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>${data.personalInfo.fullName} — Resume</title>
+<title>${escapeHtml(data.personalInfo.fullName)} — Resume</title>
 <style>
   body { font-family: 'Segoe UI', Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #1a1a1a; }
   h1 { font-size: 2.2rem; margin: 0; }
@@ -132,25 +144,25 @@ export const exportService = {
 </style>
 </head>
 <body>
-<h1>${data.personalInfo.fullName}</h1>
-<p class="subtitle">${data.personalInfo.jobTitle}</p>
-<p class="contact">${data.personalInfo.email} | ${data.personalInfo.phone} | ${data.personalInfo.location}</p>
-<p class="contact">${data.personalInfo.linkedin} | ${data.personalInfo.github}</p>
+<h1>${escapeHtml(data.personalInfo.fullName)}</h1>
+<p class="subtitle">${escapeHtml(data.personalInfo.jobTitle)}</p>
+<p class="contact">${escapeHtml(data.personalInfo.email)} | ${escapeHtml(data.personalInfo.phone)} | ${escapeHtml(data.personalInfo.location)}</p>
+<p class="contact">${escapeHtml(data.personalInfo.linkedin)} | ${escapeHtml(data.personalInfo.github)}</p>
 
 <h2>Professional Summary</h2>
 <p>${data.summary}</p>
 
 <h2>Skills</h2>
-<div class="skills-grid">${data.skills.map((s: any) => `<span class="skill-tag">${s.name}</span>`).join('')}</div>
+<div class="skills-grid">${data.skills.map((s: any) => `<span class="skill-tag">${escapeHtml(s.name)}</span>`).join('')}</div>
 
 <h2>Experience</h2>
 ${data.experience
   .map(
     (exp: any) => `
 <div class="exp-item">
-  <div class="exp-header"><span>${exp.position}</span><span>${exp.startDate} – ${exp.current ? 'Present' : exp.endDate}</span></div>
-  <div class="exp-company">${exp.company}</div>
-  <ul>${exp.description.map((b: any) => `<li>${b}</li>`).join('')}</ul>
+  <div class="exp-header"><span>${escapeHtml(exp.position)}</span><span>${escapeHtml(exp.startDate)} – ${exp.current ? 'Present' : escapeHtml(exp.endDate)}</span></div>
+  <div class="exp-company">${escapeHtml(exp.company)}</div>
+  <ul>${exp.description.map((b: any) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>
 </div>`
   )
   .join('')}
@@ -160,8 +172,8 @@ ${data.education
   .map(
     (edu: any) => `
 <div class="exp-item">
-  <div class="exp-header"><span>${edu.degree}</span><span>${edu.startDate ?? ''} – ${edu.endDate ?? ''}</span></div>
-  <div class="exp-company">${edu.institution}${edu.field ? ' · ' + edu.field : ''}</div>
+  <div class="exp-header"><span>${escapeHtml(edu.degree)}</span><span>${escapeHtml(edu.startDate ?? '')} – ${escapeHtml(edu.endDate ?? '')}</span></div>
+  <div class="exp-company">${escapeHtml(edu.institution)}${edu.field ? ' · ' + escapeHtml(edu.field) : ''}</div>
 </div>`
   )
   .join('')}
@@ -171,18 +183,18 @@ ${data.projects
   .map(
     (p: any) => `
 <div class="exp-item">
-  <div class="exp-header"><span>${p.name}</span>${p.url ? `<a href="https://${p.url}" target="_blank">${p.url}</a>` : ''}</div>
-  <div>${p.description}</div>
-  <div>${p.technologies?.map((t: any) => `<span class="skill-tag">${t}</span>`).join(' ') ?? ''}</div>
+  <div class="exp-header"><span>${escapeHtml(p.name)}</span>${p.url ? `<a href="https://${p.url}" target="_blank">${escapeHtml(p.url)}</a>` : ''}</div>
+  <div>${escapeHtml(p.description)}</div>
+  <div>${(p.technologies || []).map((t: any) => `<span class="skill-tag">${escapeHtml(t)}</span>`).join(' ')}</div>
 </div>`
   )
   .join('')}
 
 <h2>Certifications</h2>
-<ul>${data.certifications.map((c: any) => `<li><strong>${c.name}</strong> — ${c.issuer} (${c.date})</li>`).join('')}</ul>
+<ul>${data.certifications.map((c: any) => `<li><strong>${escapeHtml(c.name)}</strong> — ${escapeHtml(c.issuer)} (${c.date})</li>`).join('')}</ul>
 
 <h2>Languages</h2>
-<ul>${data.languages.map((l: any) => `<li>${l.name}: ${l.proficiency}</li>`).join('')}</ul>
+<ul>${data.languages.map((l: any) => `<li>${escapeHtml(l.name)}: ${l.proficiency}</li>`).join('')}</ul>
 </body>
 </html>`;
 

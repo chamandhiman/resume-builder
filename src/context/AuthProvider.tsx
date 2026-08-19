@@ -13,10 +13,16 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
   const unsubscribeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    const unsubscribe = authService.onAuthStateChanged((u) => {
-      setUser(u);
+    let unsubscribe: (() => void) | null = null;
+    try {
+      unsubscribe = authService.onAuthStateChanged((u) => {
+        setUser(u);
+        setLoading(false);
+      });
+    } catch (err) {
+      console.error('Auth initialization failed:', err);
       setLoading(false);
-    });
+    }
     unsubscribeRef.current = unsubscribe;
     return () => {
       if (unsubscribeRef.current) unsubscribeRef.current();

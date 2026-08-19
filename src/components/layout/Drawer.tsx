@@ -29,68 +29,62 @@ const Drawer: React.FC<Props> = ({ open, onClose, onImportResume }) => {
     }
     if (open) {
       window.addEventListener('keydown', onKey);
-      document.body.style.overflow = 'hidden';
     }
     return () => {
       window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
     };
   }, [open, onClose]);
 
-  if (!open) return null;
-
   return (
-    <div className="drawer-overlay" onClick={onClose}>
-      <aside className="drawer" onClick={(e) => e.stopPropagation()}>
-        <div className="drawer-header">
-          <div className="drawer-logo">
-            <span className="drawer-logo-heart">♥</span>
-            <div className="drawer-logo-text">
-              <span className="drawer-brand-name">Loveable</span>
-              <span className="drawer-brand-subtitle">RESUME BUILDER</span>
-            </div>
+    <aside className={`drawer ${open ? 'drawer-open' : 'drawer-closed'}`}>
+      <div className="drawer-header">
+        <div className="drawer-logo">
+          <span className="drawer-logo-heart">♥</span>
+          <div className="drawer-logo-text">
+            <span className="drawer-brand-name">Loveable</span>
+            <span className="drawer-brand-subtitle">RESUME BUILDER</span>
           </div>
-          <button className="btn btn-icon btn-ghost" onClick={onClose} aria-label="Close menu">
-            <X size={18} />
-          </button>
         </div>
+        <button className="btn btn-icon btn-ghost" onClick={onClose} aria-label="Close menu">
+          <X size={18} />
+        </button>
+      </div>
 
-        <div className="drawer-body">
-          <button className="drawer-new-btn">
-            <Plus size={18} />
-            Create New Resume
-          </button>
+      <div className="drawer-body">
+        <button className="drawer-new-btn">
+          <Plus size={18} />
+          Create New Resume
+        </button>
 
-          <button className="drawer-import-btn" onClick={onImportResume}>
-            <Upload size={18} />
-            Import Existing Resume
-          </button>
+        <button className="drawer-import-btn" onClick={onImportResume}>
+          <Upload size={18} />
+          Import Existing Resume
+        </button>
 
-          <nav className="drawer-nav">
-            {menuItems.map((item) => (
-              <button key={item.id} className="drawer-nav-btn">
-                <item.icon size={18} />
-                {item.label}
-              </button>
-            ))}
-          </nav>
-        </div>
+        <nav className="drawer-nav">
+          {menuItems.map((item) => (
+            <button key={item.id} className="drawer-nav-btn">
+              <item.icon size={18} />
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      </div>
 
-        <div className="drawer-premium-banner">
-          <h4>
-            <span style={{ fontSize: '16px' }}>♛</span>
-            Unlock Premium
-          </h4>
-          <ul>
-            <li>50+ Premium Templates</li>
-            <li>Unlimited Downloads</li>
-            <li>Multiple Export Options</li>
-            <li>Priority Support</li>
-          </ul>
-          <button className="btn btn-premium-drawer">Upgrade Now</button>
-        </div>
-      </aside>
-    </div>
+      <div className="drawer-premium-banner">
+        <h4>
+          <span style={{ fontSize: '16px' }}>♛</span>
+          Unlock Premium
+        </h4>
+        <ul>
+          <li>50+ Premium Templates</li>
+          <li>Unlimited Downloads</li>
+          <li>Multiple Export Options</li>
+          <li>Priority Support</li>
+        </ul>
+        <button className="btn btn-premium-drawer">Upgrade Now</button>
+      </div>
+    </aside>
   );
 };
 

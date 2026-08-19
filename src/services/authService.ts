@@ -1,6 +1,6 @@
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signInWithPopup, GoogleAuthProvider, signOut, sendPasswordResetEmail } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { initFirebase, getFirebaseAuth, getFirebaseDb } from '../lib/firebase';
+import { getFirebaseAuth, getFirebaseDb, isFirebaseAvailable } from '../lib/firebase';
 
 export interface AuthUser {
   uid: string;
@@ -33,17 +33,20 @@ function mapFirebaseUser(user: any): AuthUser | null {
 
 export const authService: AuthService = {
   getCurrentUser() {
+    if (!isFirebaseAvailable()) return null;
     const auth = getFirebaseAuth();
     return mapFirebaseUser(auth.currentUser);
   },
 
   async signInWithEmail(email: string, password: string) {
+    if (!isFirebaseAvailable()) throw new Error('Firebase is not configured. Please add your Firebase credentials to use authentication.');
     const auth = getFirebaseAuth();
     const credential = await signInWithEmailAndPassword(auth, email, password);
     return mapFirebaseUser(credential.user)!;
   },
 
   async signUpWithEmail(email: string, password: string, name: string) {
+    if (!isFirebaseAvailable()) throw new Error('Firebase is not configured. Please add your Firebase credentials to use authentication.');
     const auth = getFirebaseAuth();
     const credential = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(credential.user, { displayName: name });
@@ -51,6 +54,7 @@ export const authService: AuthService = {
   },
 
   async signInWithGoogle() {
+    if (!isFirebaseAvailable()) throw new Error('Firebase is not configured. Please add your Firebase credentials to use authentication.');
     const auth = getFirebaseAuth();
     const provider = new GoogleAuthProvider();
     const credential = await signInWithPopup(auth, provider);
@@ -58,16 +62,22 @@ export const authService: AuthService = {
   },
 
   async signOut() {
+    if (!isFirebaseAvailable()) return;
     const auth = getFirebaseAuth();
     await signOut(auth);
   },
 
   async sendPasswordResetEmail(email: string) {
+    if (!isFirebaseAvailable()) throw new Error('Firebase is not configured. Please add your Firebase credentials to use authentication.');
     const auth = getFirebaseAuth();
     await sendPasswordResetEmail(auth, email);
   },
 
   onAuthStateChanged(callback) {
+    if (!isFirebaseAvailable()) {
+      callback(null);
+      return () => {};
+    }
     const auth = getFirebaseAuth();
     return onAuthStateChanged(auth, (user: any) => {
       callback(mapFirebaseUser(user));

@@ -18,19 +18,27 @@ let db: ReturnType<typeof getFirestore> | null = null;
 export function initFirebase() {
   if (app) return { app, auth, db };
 
-  app = initializeApp(firebaseConfig);
-  auth = getAuth(app);
-  db = getFirestore(app);
+  try {
+    app = initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    db = getFirestore(app);
+  } catch (err) {
+    console.error('Firebase initialization failed. Check your environment variables.', err);
+  }
 
   return { app, auth, db };
 }
 
 export function getFirebaseAuth() {
-  if (!auth) throw new Error('Firebase not initialized. Call initFirebase() first.');
+  if (!auth) throw new Error('Firebase Auth is not initialized. Check your Firebase configuration.');
   return auth;
 }
 
 export function getFirebaseDb() {
-  if (!db) throw new Error('Firebase not initialized. Call initFirebase() first.');
+  if (!db) throw new Error('Firebase Firestore is not initialized. Check your Firebase configuration.');
   return db;
+}
+
+export function isFirebaseAvailable() {
+  return !!auth && !!db;
 }

@@ -241,6 +241,24 @@ body {
   overflow: hidden;
 }
 
+.app-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.app-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.app-layout-sidebar-open .app-content {
+  margin-left: var(--sidebar-w);
+}
+
 /* ─── Header ──────────────────────────────────────── */
 .header {
   height: var(--header-h);
@@ -518,6 +536,25 @@ body {
   min-width: 0;
 }
 
+.preview-exit-btn {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 200;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 13px;
+  font-family: var(--font-sans);
+  box-shadow: var(--shadow);
+}
+.preview-exit-btn:hover {
+  background: var(--bg-hover);
+}
+
 /* ─── Main Content ────────────────────────────────── */
 .main-content {
   display: flex;
@@ -737,24 +774,10 @@ body {
 }
 
 /* ─── Sidebar / Drawer ────────────────────────────── */
-.drawer-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(4px);
-  z-index: 100;
-  animation: fadeIn var(--transition-fast);
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
 .drawer {
   position: fixed;
   left: 0;
-  top: 0;
+  top: var(--header-h);
   bottom: 0;
   width: var(--sidebar-w);
   background: var(--bg-secondary);
@@ -762,13 +785,16 @@ body {
   z-index: 101;
   display: flex;
   flex-direction: column;
-  animation: slideInLeft var(--transition-base);
+  transition: transform var(--transition-base);
   overflow: hidden;
 }
 
-@keyframes slideInLeft {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(0); }
+.drawer-open {
+  transform: translateX(0);
+}
+
+.drawer-closed {
+  transform: translateX(-100%);
 }
 
 .drawer-header {
@@ -989,9 +1015,9 @@ body {
   flex: 1;
   justify-content: center;
 }
-
 /* ─── Inline Edit (scoped to resume) ───────────────── */
-.resume-page [contenteditable="true"] {
+
+.resume-a4 [contenteditable="true"] {
   outline: none;
   border-radius: 3px;
   cursor: text;
@@ -999,11 +1025,11 @@ body {
   min-width: 8px;
 }
 
-.resume-page [contenteditable="true"]:hover {
+.resume-a4 [contenteditable="true"]:hover {
   background: rgba(223, 255, 0, 0.06);
 }
 
-.resume-page [contenteditable="true"]:focus {
+.resume-a4 [contenteditable="true"]:focus {
   background: rgba(223, 255, 0, 0.1);
   box-shadow: 0 0 0 2px rgba(223, 255, 0, 0.35);
 }
@@ -1031,18 +1057,18 @@ body {
   padding: 0 2px;
 }
 
-.resume-page [contenteditable="true"]:hover + .section-delete-btn,
+.resume-a4 [contenteditable="true"]:hover + .section-delete-btn,
 .section-delete-btn:hover {
   opacity: 0.6;
 }
 
-.resume-page .section-controls:hover .section-delete-btn,
-.resume-page .section-controls:hover .section-add-btn {
+.resume-a4 .section-controls:hover .section-delete-btn,
+.resume-a4 .section-controls:hover .section-add-btn {
   opacity: 0.6;
 }
 
-.resume-page .section-controls .section-delete-btn:hover,
-.resume-page .section-controls .section-add-btn:hover {
+.resume-a4 .section-controls .section-delete-btn:hover,
+.resume-a4 .section-controls .section-add-btn:hover {
   opacity: 1;
 }
 
@@ -1063,7 +1089,6 @@ body {
   box-shadow: var(--shadow-lg);
   z-index: 60;
   animation: slideDown 150ms ease;
-  display: none;
 }
 
 @keyframes slideDown {
@@ -1100,10 +1125,6 @@ body {
   border-radius: var(--radius-sm);
   background: var(--bg-secondary);
   color: var(--text-muted);
-}
-
-.download-dropdown:hover .download-menu {
-  display: block;
 }
 
 /* ─── Categories ──────────────────────────────────── */
@@ -1663,7 +1684,7 @@ body {
   padding: 24px 0;
 }
 
-.resume-page {
+.resume-a4 {
   width: 794px;
   min-height: 1123px;
   background: #ffffff;
@@ -1672,7 +1693,7 @@ body {
   page-break-after: always;
 }
 
-.resume-page:last-child {
+.resume-a4:last-child {
   page-break-after: auto;
 }
 
@@ -1712,7 +1733,7 @@ body {
     gap: 0;
   }
 
-  .resume-page {
+.resume-a4 {
     box-shadow: none;
     margin: 0;
     width: 100%;
@@ -1720,7 +1741,7 @@ body {
     page-break-after: always;
   }
 
-  .resume-page:last-child {
+.resume-a4:last-child {
     page-break-after: auto;
   }
 }

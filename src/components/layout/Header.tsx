@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Menu, Bell, HelpCircle, Download, Crown, Heart, LogIn, LogOut } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -17,6 +17,8 @@ interface Props {
 const Header: React.FC<Props> = ({ resumeTitle, onExportPDF, onExportDOCX, onExportTXT, onExportHTML, onToggleMenu, onOpenAuth, saveStatus = 'saved', exportStatus }) => {
   const { isAuthenticated, user, signOut } = useAuth();
   const isExporting = exportStatus?.loading;
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
 
   const handleSignOut = async () => {
     try {
@@ -25,6 +27,18 @@ const Header: React.FC<Props> = ({ resumeTitle, onExportPDF, onExportDOCX, onExp
       // ignore
     }
   };
+
+  useEffect(() => {
+    if (!downloadOpen) return;
+    function onPointerDown(e: PointerEvent) {
+      const target = e.target as Node;
+      if (dropdownRef.current && !dropdownRef.current.contains(target)) {
+        setDownloadOpen(false);
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [downloadOpen]);
 
   return (
     <header className="header">
@@ -53,32 +67,34 @@ const Header: React.FC<Props> = ({ resumeTitle, onExportPDF, onExportDOCX, onExp
       <div className="header-spacer" />
 
       <div className="header-actions">
-        <div className="download-dropdown">
-          <button className="btn btn-download" disabled={isExporting}>
+        <div className="download-dropdown" ref={dropdownRef}>
+          <button className="btn btn-download" disabled={isExporting} onClick={() => setDownloadOpen((o) => !o)}>
             <Download size={14} />
             Download
             <span className="download-chevron">▾</span>
           </button>
-          <div className="download-menu">
-            <button className="download-menu-item" onClick={onExportPDF} disabled={isExporting}>
-              <Download size={14} />
-              PDF
-              <span className="format-badge">A4</span>
-            </button>
-            <button className="download-menu-item" onClick={onExportDOCX} disabled={isExporting}>
-              <Download size={14} />
-              DOCX
-              <span className="format-badge">.docx</span>
-            </button>
-            <button className="download-menu-item" onClick={onExportTXT} disabled={isExporting}>
-              <Download size={14} />
-              TXT
-            </button>
-            <button className="download-menu-item" onClick={onExportHTML} disabled={isExporting}>
-              <Download size={14} />
-              HTML
-            </button>
-          </div>
+          {downloadOpen && (
+            <div className="download-menu">
+              <button className="download-menu-item" onClick={onExportPDF} disabled={isExporting}>
+                <Download size={14} />
+                PDF
+                <span className="format-badge">A4</span>
+              </button>
+              <button className="download-menu-item" onClick={onExportDOCX} disabled={isExporting}>
+                <Download size={14} />
+                DOCX
+                <span className="format-badge">.docx</span>
+              </button>
+              <button className="download-menu-item" onClick={onExportTXT} disabled={isExporting}>
+                <Download size={14} />
+                TXT
+              </button>
+              <button className="download-menu-item" onClick={onExportHTML} disabled={isExporting}>
+                <Download size={14} />
+                HTML
+              </button>
+            </div>
+          )}
         </div>
 
         <button className="btn btn-upgrade">

@@ -1,5 +1,5 @@
 import { ResumeData } from '../types';
-import { initFirebase, getFirebaseDb } from '../lib/firebase';
+import { getFirebaseDb, isFirebaseAvailable } from '../lib/firebase';
 import { doc, setDoc, getDoc, deleteDoc, collection, getDocs, query, where, serverTimestamp } from 'firebase/firestore';
 
 const COLLECTION_PATH = (userId: string) => `users/${userId}/resumes`;
@@ -14,7 +14,8 @@ export interface CloudResumeMeta {
 
 export const cloudResumeService = {
   async createCloudResume(userId: string, resume: ResumeData): Promise<string> {
-    const { db } = getFirebaseDb();
+    if (!isFirebaseAvailable()) throw new Error('Firebase is not configured. Please add your Firebase credentials to use cloud features.');
+    const db = getFirebaseDb();
     const ref = doc(collection(db, COLLECTION_PATH(userId)));
     const id = ref.id;
     await setDoc(ref, {
@@ -29,7 +30,8 @@ export const cloudResumeService = {
   },
 
   async getCloudResumes(userId: string): Promise<CloudResumeMeta[]> {
-    const { db } = getFirebaseDb();
+    if (!isFirebaseAvailable()) throw new Error('Firebase is not configured. Please add your Firebase credentials to use cloud features.');
+    const db = getFirebaseDb();
     const q = query(collection(db, COLLECTION_PATH(userId)));
     const snapshot = await getDocs(q);
     return snapshot.docs.map((d: any) => {
@@ -45,7 +47,8 @@ export const cloudResumeService = {
   },
 
   async getCloudResume(userId: string, resumeId: string): Promise<ResumeData | null> {
-    const { db } = getFirebaseDb();
+    if (!isFirebaseAvailable()) throw new Error('Firebase is not configured. Please add your Firebase credentials to use cloud features.');
+    const db = getFirebaseDb();
     const ref = doc(db, COLLECTION_PATH(userId), resumeId);
     const snapshot = await getDoc(ref);
     if (!snapshot.exists()) return null;
@@ -54,7 +57,8 @@ export const cloudResumeService = {
   },
 
   async saveCloudResume(userId: string, resume: ResumeData): Promise<void> {
-    const { db } = getFirebaseDb();
+    if (!isFirebaseAvailable()) throw new Error('Firebase is not configured. Please add your Firebase credentials to use cloud features.');
+    const db = getFirebaseDb();
     const ref = doc(db, COLLECTION_PATH(userId), resume.id);
     await setDoc(ref, {
       id: resume.id,
@@ -66,7 +70,8 @@ export const cloudResumeService = {
   },
 
   async deleteCloudResume(userId: string, resumeId: string): Promise<void> {
-    const { db } = getFirebaseDb();
+    if (!isFirebaseAvailable()) throw new Error('Firebase is not configured. Please add your Firebase credentials to use cloud features.');
+    const db = getFirebaseDb();
     const ref = doc(db, COLLECTION_PATH(userId), resumeId);
     await deleteDoc(ref);
   },

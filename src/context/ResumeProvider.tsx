@@ -34,12 +34,15 @@ export const ResumeProvider: React.FC<Props> = ({ children }) => {
   }, [data, user]);
 
   const updatePersonalInfo = useCallback((patch: Partial<PersonalInfo>) => {
-    updateData((prev) => ({
-      ...prev,
-      personalInfo: { ...prev.personalInfo, ...patch },
-      updatedAt: new Date().toISOString(),
-    }));
-  }, [updateData]);
+    updateData((prev) => {
+      const safePrev = prev && prev.personalInfo ? prev : initialData;
+      return {
+        ...safePrev,
+        personalInfo: { ...safePrev.personalInfo, ...patch },
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, [updateData, initialData]);
 
   const updateSummary = useCallback((summary: string) => {
     updateData((prev) => ({

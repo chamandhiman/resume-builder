@@ -8,11 +8,11 @@ export function useResumeEditor(initialData: ResumeData) {
   const [historyIndex, setHistoryIndex] = useState(0);
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const currentData = history[historyIndex];
+  const currentData = history[historyIndex] ?? initialData;
 
   const updateData = useCallback((updater: (prev: ResumeData) => ResumeData) => {
     setHistory((prev) => {
-      const current = prev[historyIndex];
+      const current = prev[historyIndex] ?? initialData;
       const updated = updater(current);
       const newHistory = prev.slice(0, historyIndex + 1);
       newHistory.push(updated);
@@ -20,7 +20,7 @@ export function useResumeEditor(initialData: ResumeData) {
       return newHistory;
     });
     setHistoryIndex((prev) => Math.min(prev + 1, MAX_HISTORY - 1));
-  }, [historyIndex]);
+  }, [historyIndex, initialData]);
 
   const undo = useCallback(() => {
     if (historyIndex > 0) setHistoryIndex((i) => i - 1);

@@ -1,4 +1,5 @@
-import React, { useRef, useEffect, useCallback } from 'react';
+import React, { useRef, useLayoutEffect, useCallback } from 'react';
+import { useActiveEditable } from '../../hooks/useActiveEditable';
 
 interface Props {
   value: string;
@@ -22,22 +23,39 @@ const EditableText: React.FC<Props> = ({
   onKeyDown,
 }) => {
   const ref = useRef<HTMLElement | null>(null);
+  const isFocused = useRef(false);
 
-  useEffect(() => {
+  const save = useCallback(() => {
     if (!ref.current) return;
-    if (ref.current.innerText !== value) {
-      ref.current.innerText = value;
+    const html = ref.current.innerHTML.trim();
+    if (html !== value) onChange(html);
+  }, [onChange, value]);
+
+  const { register, unregister } = useActiveEditable(save);
+
+  useLayoutEffect(() => {
+    if (!ref.current) return;
+    if (isFocused.current) return;
+    if (ref.current.innerHTML !== value) {
+      ref.current.innerHTML = value;
     }
   }, [value]);
 
   const handleBlur = useCallback((e: React.FocusEvent<HTMLElement>) => {
-    const text = e.currentTarget.innerText.trim();
-    if (text !== value) onChange(text);
-  }, [onChange, value]);
+    isFocused.current = false;
+    unregister();
+    const html = e.currentTarget.innerHTML.trim();
+    if (html !== value) onChange(html);
+  }, [onChange, unregister, value]);
+
+  const handleFocus = useCallback(() => {
+    isFocused.current = true;
+    register();
+  }, [register]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape') {
-      if (ref.current) ref.current.innerText = value;
+      if (ref.current) ref.current.innerHTML = value;
       e.currentTarget.blur();
     }
     if (e.key === 'Enter' && !multiline) {
@@ -58,8 +76,8 @@ const EditableText: React.FC<Props> = ({
       style={{ minWidth: '20px', ...style }}
       data-placeholder={placeholder}
       onBlur={handleBlur}
+      onFocus={handleFocus}
       onKeyDown={handleKeyDown}
-      dangerouslySetInnerHTML={{ __html: value }}
     />
   );
 };
