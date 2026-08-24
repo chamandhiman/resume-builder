@@ -64,47 +64,86 @@ export const exportService = {
       `Email: ${stripHtml(data.personalInfo.email)} | Phone: ${stripHtml(data.personalInfo.phone)} | Location: ${stripHtml(data.personalInfo.location)}`,
       `LinkedIn: ${stripHtml(data.personalInfo.linkedin)} | GitHub: ${stripHtml(data.personalInfo.github)}`,
       '',
-      '─'.repeat(60),
-      'PROFESSIONAL SUMMARY',
-      '─'.repeat(60),
-      stripHtml(data.summary),
-      '',
-      '─'.repeat(60),
-      'SKILLS',
-      '─'.repeat(60),
-      data.skills.map((s: any) => `• ${stripHtml(s.name)}`).join('\n'),
-      '',
-      '─'.repeat(60),
-      'EXPERIENCE',
-      '─'.repeat(60),
-      ...data.experience.flatMap((exp: any) => [
+    ];
+
+    const pushSection = (title: string, items: string[]) => {
+      lines.push('─'.repeat(60), title, '─'.repeat(60), ...items, '');
+    };
+
+    if (data.summary) pushSection('PROFESSIONAL SUMMARY', [stripHtml(data.summary)]);
+    if (data.skills.length) pushSection('SKILLS', data.skills.map((s: any) => `• ${stripHtml(s.name)}`));
+    if (data.experience.length) {
+      pushSection('EXPERIENCE', data.experience.flatMap((exp: any) => [
         `${stripHtml(exp.position)} — ${stripHtml(exp.company)} (${exp.startDate} – ${exp.current ? 'Present' : exp.endDate})`,
         ...exp.description.map((b: any) => `  • ${stripHtml(b)}`),
         '',
-      ]),
-      '─'.repeat(60),
-      'EDUCATION',
-      '─'.repeat(60),
-      ...data.education.map((edu: any) => `${stripHtml(edu.degree)} — ${stripHtml(edu.institution)} (${edu.startDate ?? ''} – ${edu.endDate ?? ''})`),
-      '',
-      '─'.repeat(60),
-      'PROJECTS',
-      '─'.repeat(60),
-      ...data.projects.flatMap((p: any) => [
+      ]));
+    }
+    if (data.education.length) {
+      pushSection('EDUCATION', data.education.map((edu: any) => `${stripHtml(edu.degree)} — ${stripHtml(edu.institution)} (${edu.startDate ?? ''} – ${edu.endDate ?? ''})`));
+    }
+    if (data.projects.length) {
+      pushSection('PROJECTS', data.projects.flatMap((p: any) => [
         `${stripHtml(p.name)}${p.url ? ' — ' + p.url : ''}`,
         ...(p.description ? [stripHtml(p.description)] : []),
         '',
-      ]),
-      '─'.repeat(60),
-      'CERTIFICATIONS',
-      '─'.repeat(60),
-      ...data.certifications.map((c: any) => `• ${stripHtml(c.name)} — ${stripHtml(c.issuer)} (${c.date})`),
-      '',
-      '─'.repeat(60),
-      'LANGUAGES',
-      '─'.repeat(60),
-      ...data.languages.map((l: any) => `• ${stripHtml(l.name)}: ${l.proficiency}`),
-    ];
+      ]));
+    }
+    if (data.certifications.length) {
+      pushSection('CERTIFICATIONS', data.certifications.map((c: any) => `• ${stripHtml(c.name)} — ${stripHtml(c.issuer)} (${c.date})`));
+    }
+    if (data.languages.length) {
+      pushSection('LANGUAGES', data.languages.map((l: any) => `• ${stripHtml(l.name)}: ${l.proficiency}`));
+    }
+
+    if (data.blocks?.length) {
+      const blockLines: string[] = [];
+      data.blocks.forEach((block) => {
+        const text = stripHtml(typeof block.content === 'string' ? block.content : '');
+        if (!text && block.type !== 'divider' && block.type !== 'spacer') return;
+        switch (block.type) {
+          case 'heading':
+            blockLines.push(text.toUpperCase(), '');
+            break;
+          case 'paragraph':
+            blockLines.push(text, '');
+            break;
+          case 'bullet-list':
+            blockLines.push(`• ${text}`, '');
+            break;
+          case 'numbered-list':
+            blockLines.push(`${blockLines.length + 1}. ${text}`, '');
+            break;
+          case 'divider':
+            blockLines.push('---', '');
+            break;
+          case 'spacer':
+            break;
+          case 'experience':
+          case 'education':
+          case 'skills':
+          case 'projects':
+          case 'certifications':
+          case 'languages':
+          case 'custom-section':
+          case 'personal-info':
+            if (text) blockLines.push(text, '');
+            break;
+          default:
+            break;
+        }
+      });
+      pushSection('CONTENT', blockLines);
+    }
+
+    if (data.customSections?.length) {
+      data.customSections.forEach((section: any) => {
+        const items = (section.items || []).map((item: any) => stripHtml(item.content)).filter(Boolean);
+        if (items.length) {
+          pushSection(section.title.toUpperCase(), items.map((text: string) => `• ${text}`));
+        }
+      });
+    }
 
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -121,6 +160,34 @@ export const exportService = {
       div.textContent = text || '';
       return div.innerHTML;
     };
+
+    const blocksHtml = (data.blocks || []).map((block) => {
+      const text = escapeHtml(typeof block.content === 'string' ? block.content : '');
+      const style = (block.style || {}) as Record<string, string | number>;
+      const cssStyle = Object.entries(style)
+        .map(([key, value]) => {
+          const cssKey = key.replace(/([A-Z])/g, '-$1').toLowerCase();
+          return `${cssKey}:${value}`;
+        })
+        .join(';');
+      const styleAttr = cssStyle ? ` style="${cssStyle}"` : '';
+      switch (block.type) {
+        case 'heading':
+          return `<h2${styleAttr}>${text}</h2>`;
+        case 'paragraph':
+          return `<p${styleAttr}>${text}</p>`;
+        case 'bullet-list':
+          return `<ul><li${styleAttr}>${text}</li></ul>`;
+        case 'numbered-list':
+          return `<ol><li${styleAttr}>${text}</li></ol>`;
+        case 'divider':
+          return '<hr />';
+        case 'spacer':
+          return '<div style="height:16px"></div>';
+        default:
+          return '';
+      }
+    }).join('\n');
 
     const html = `<!DOCTYPE html>
 <html lang="en">
@@ -150,7 +217,7 @@ export const exportService = {
 <p class="contact">${escapeHtml(data.personalInfo.linkedin)} | ${escapeHtml(data.personalInfo.github)}</p>
 
 <h2>Professional Summary</h2>
-<p>${data.summary}</p>
+<p>${escapeHtml(data.summary)}</p>
 
 <h2>Skills</h2>
 <div class="skills-grid">${data.skills.map((s: any) => `<span class="skill-tag">${escapeHtml(s.name)}</span>`).join('')}</div>
@@ -195,6 +262,9 @@ ${data.projects
 
 <h2>Languages</h2>
 <ul>${data.languages.map((l: any) => `<li>${escapeHtml(l.name)}: ${l.proficiency}</li>`).join('')}</ul>
+
+${blocksHtml ? `<h2>Custom Content</h2>\n${blocksHtml}` : ''}
+${(data.customSections || []).map((section: any) => `<h2>${escapeHtml(section.title)}</h2><ul>${(section.items || []).map((item: any) => `<li>${escapeHtml(item.content)}</li>`).join('')}</ul>`).join('\n')}
 </body>
 </html>`;
 

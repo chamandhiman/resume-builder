@@ -4,14 +4,18 @@ import { validateResumeData } from './validation';
 
 const STORAGE_KEY = 'loveable_resume_data';
 const RESUMES_LIST_KEY = 'loveable_resumes_list';
+const RESUME_PREFIX = 'loveable_resume_';
+
+const storageKeyFor = (id: string) => `${RESUME_PREFIX}${id}`;
 
 export const resumeStorage = {
   save(data: ResumeData): void {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      localStorage.setItem(storageKeyFor(data.id), JSON.stringify(data));
       const list = this.getList();
       const idx = list.findIndex((r) => r.id === data.id);
-      const meta = { id: data.id, name: data.personalInfo.fullName, title: data.personalInfo.jobTitle, updatedAt: Date.now() };
+      const meta = { id: data.id, name: data.personalInfo.fullName, title: data.personalInfo.jobTitle, templateId: data.templateId, updatedAt: Date.now() };
       if (idx >= 0) {
         list[idx] = meta;
       } else {
@@ -37,12 +41,26 @@ export const resumeStorage = {
     return { ...defaultResumeData, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
   },
 
+  loadById(id: string): ResumeData | null {
+    try {
+      const raw = localStorage.getItem(storageKeyFor(id));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as unknown;
+      const validated = validateResumeData(parsed);
+      if (validated.personalInfo && validated.templateId) return validated;
+    } catch (err) {
+      console.error('resumeStorage.loadById failed:', err);
+    }
+    return null;
+  },
+
   delete(id: string): void {
     try {
       const current = this.load();
       if (current.id === id) {
         localStorage.removeItem(STORAGE_KEY);
       }
+      localStorage.removeItem(storageKeyFor(id));
       const list = this.getList().filter((r) => r.id !== id);
       localStorage.setItem(RESUMES_LIST_KEY, JSON.stringify(list));
     } catch (err) {
@@ -50,7 +68,7 @@ export const resumeStorage = {
     }
   },
 
-  getList(): Array<{ id: string; name: string; title: string; updatedAt: number }> {
+  getList(): Array<{ id: string; name: string; title: string; templateId: string; updatedAt: number }> {
     try {
       const raw = localStorage.getItem(RESUMES_LIST_KEY);
       if (raw) return JSON.parse(raw);
@@ -73,6 +91,12 @@ export const resumeStorage = {
   },
 
   clear(): void {
+    try {
+      const list = this.getList();
+      list.forEach((r) => localStorage.removeItem(storageKeyFor(r.id)));
+    } catch {
+      // ignore
+    }
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(RESUMES_LIST_KEY);
   },

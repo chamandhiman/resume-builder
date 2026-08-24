@@ -49,7 +49,7 @@ const ForgotPasswordForm: React.FC<Props> = ({ onBack, onClose }) => {
 
       {success && (
         <div className="auth-success">
-          <span>{success}</span>
+          {success}
         </div>
       )}
 
@@ -69,7 +69,12 @@ const ForgotPasswordForm: React.FC<Props> = ({ onBack, onClose }) => {
       </div>
 
       <button type="submit" className="btn btn-auth-primary" disabled={loading}>
-        {loading ? 'Sending...' : 'Send Reset Link'}
+        {loading ? 'Sending...' : (
+          <>
+            Send Reset Link
+            <span className="btn-arrow">→</span>
+          </>
+        )}
       </button>
 
       <button type="button" className="auth-back" onClick={onBack}>

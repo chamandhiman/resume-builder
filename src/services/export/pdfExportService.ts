@@ -1,12 +1,44 @@
 import { ResumeData } from '../../types';
+import { loadFonts } from '../../services/fontRegistry';
 
 const A4_WIDTH_MM = 210;
 const A4_HEIGHT_MM = 297;
 const PAGE_PADDING_MM = 10;
 
+function extractFontFamilies(resume: ResumeData): string[] {
+  const families = new Set<string>();
+  const addStyle = (style: Record<string, unknown> | undefined) => {
+    if (!style) return;
+    const family = style.fontFamily;
+    if (typeof family === 'string' && family.trim()) {
+      families.add(family.trim());
+    }
+  };
+
+  resume.blocks?.forEach((block) => {
+    addStyle(block.style);
+    if (Array.isArray(block.content)) {
+      (block.content as unknown[]).forEach((item) => {
+        if (item && typeof item === 'object') addStyle(item as Record<string, unknown>);
+      });
+    }
+  });
+
+  return Array.from(families);
+}
+
 export async function exportPDF(resume: ResumeData, resumeElement: HTMLElement, fileName: string): Promise<void> {
   const { default: html2canvas } = await import('html2canvas');
   const { default: jsPDF } = await import('jspdf');
+
+  const fontFamilies = extractFontFamilies(resume);
+  if (fontFamilies.length > 0) {
+    try {
+      await loadFonts(fontFamilies);
+    } catch {}
+  }
+
+  await document.fonts.ready;
 
   const canvas = await html2canvas(resumeElement, {
     scale: 2,

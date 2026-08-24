@@ -1,6 +1,7 @@
 import { ResumeData } from '../types';
 import { getFirebaseDb, isFirebaseAvailable } from '../lib/firebase';
 import { doc, setDoc, getDoc, deleteDoc, collection, getDocs, query, where, serverTimestamp } from 'firebase/firestore';
+import { validateResumeData } from './validation';
 
 const COLLECTION_PATH = (userId: string) => `users/${userId}/resumes`;
 
@@ -36,9 +37,10 @@ export const cloudResumeService = {
     const snapshot = await getDocs(q);
     return snapshot.docs.map((d: any) => {
       const data = d.data() as any;
+      const rawTitle = data.title ?? 'Untitled Resume';
       return {
         id: data.id ?? d.id,
-        title: data.title ?? 'Untitled Resume',
+        title: rawTitle.replace(/<[^>]*>/g, '').trim() || 'Untitled Resume',
         templateId: data.templateId ?? 'neon-pro',
         createdAt: data.createdAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
         updatedAt: data.updatedAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
@@ -53,7 +55,9 @@ export const cloudResumeService = {
     const snapshot = await getDoc(ref);
     if (!snapshot.exists()) return null;
     const data = snapshot.data() as any;
-    return (data.resumeData as ResumeData) ?? null;
+    const raw = (data.resumeData as ResumeData) ?? null;
+    if (!raw) return null;
+    return validateResumeData(raw);
   },
 
   async saveCloudResume(userId: string, resume: ResumeData): Promise<void> {

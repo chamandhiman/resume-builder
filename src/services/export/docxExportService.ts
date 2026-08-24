@@ -1,6 +1,7 @@
-import { ResumeData } from '../../types';
+import { ResumeData, CustomSection } from '../../types';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } from 'docx';
 import { saveAs } from 'file-saver';
+import { extractFontFamilyFromCss } from '../../config/fonts';
 
 function stripHtml(html: string | undefined | null): string {
   const tmp = document.createElement('div');
@@ -77,6 +78,7 @@ function htmlToRuns(html: string): any[] {
 
 export async function exportDOCX(resume: ResumeData, fileName: string): Promise<void> {
   const accentColor = resume.templateId === 'neon-pro' ? '#E8FF5A' : '#3B82F6';
+  const primaryFont = extractFontFamilyFromCss(resume.blocks?.[0]?.style?.fontFamily as string | undefined) || 'Arial';
 
   const contactInfo = [
     resume.personalInfo.email,
@@ -205,6 +207,27 @@ export async function exportDOCX(resume: ResumeData, fileName: string): Promise<
       })
   );
 
+  const blockParagraphs = (resume.blocks || []).flatMap((block) => {
+    const text = stripHtml(typeof block.content === 'string' ? block.content : '');
+    if (!text && block.type !== 'divider' && block.type !== 'spacer') return [];
+    switch (block.type) {
+      case 'heading':
+        return [new Paragraph({ text: text.toUpperCase(), heading: HeadingLevel.HEADING_2, spacing: { before: 300 } })];
+      case 'paragraph':
+        return [new Paragraph({ children: [new TextRun({ text, size: 22 })], spacing: { after: 100 } })];
+      case 'bullet-list':
+        return [new Paragraph({ children: [new TextRun({ text: `• ${text}`, size: 22 })], indent: { left: 360 }, spacing: { before: 60 } })];
+      case 'numbered-list':
+        return [new Paragraph({ children: [new TextRun({ text: `1. ${text}`, size: 22 })], indent: { left: 360 }, spacing: { before: 60 } })];
+      case 'divider':
+        return [new Paragraph({ text: '─'.repeat(40), spacing: { before: 100, after: 100 } })];
+      case 'spacer':
+        return [new Paragraph({ text: '', spacing: { before: 100 } })];
+      default:
+        return [];
+    }
+  });
+
   const doc = new Document({
     sections: [
       {
@@ -291,20 +314,49 @@ export async function exportDOCX(resume: ResumeData, fileName: string): Promise<
                 ...certificationParagraphs,
               ]
             : []),
-          ...(resume.languages.length > 0
-            ? [
-                new Paragraph({
-                  text: 'LANGUAGES',
-                  heading: HeadingLevel.HEADING_2,
-                  spacing: { before: 300 },
-                }),
-                ...languageParagraphs,
-              ]
-            : []),
-        ],
-      },
-    ],
-  });
+           ...(resume.languages.length > 0
+             ? [
+                 new Paragraph({
+                   text: 'LANGUAGES',
+                   heading: HeadingLevel.HEADING_2,
+                   spacing: { before: 300 },
+                 }),
+                 ...languageParagraphs,
+               ]
+             : []),
+            ...(blockParagraphs.length > 0
+              ? [
+                  new Paragraph({
+                    text: 'CUSTOM CONTENT',
+                    heading: HeadingLevel.HEADING_2,
+                    spacing: { before: 300 },
+                  }),
+                  ...blockParagraphs,
+                ]
+              : []),
+            ...(resume.customSections.length > 0
+              ? resume.customSections.flatMap((section: CustomSection) => {
+                  const items = section.items.map(
+                    (item) =>
+                      new Paragraph({
+                        text: stripHtml(item.content),
+                        spacing: { after: 100 },
+                      })
+                  );
+                  return [
+                    new Paragraph({
+                      text: section.title.toUpperCase(),
+                      heading: HeadingLevel.HEADING_2,
+                      spacing: { before: 300 },
+                    }),
+                    ...(items.length > 0 ? items : [new Paragraph({ text: '', spacing: { after: 100 } })]),
+                  ];
+                })
+              : []),
+          ],
+       },
+     ],
+   });
 
   const blob = await Packer.toBlob(doc);
   saveAs(blob, `${fileName}.docx`);

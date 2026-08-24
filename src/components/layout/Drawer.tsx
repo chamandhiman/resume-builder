@@ -1,13 +1,27 @@
 import React, { useEffect } from 'react';
 import {
-  LayoutDashboard, FileText, Layout, Grid3x3,
-  Mail, Briefcase, Download, CreditCard, Settings, Plus, X, Upload
+  LayoutDashboard,
+  FileText,
+  Layout,
+  Grid3x3,
+  Mail,
+  Briefcase,
+  Download,
+  CreditCard,
+  Settings,
+  X,
+  LogIn,
 } from 'lucide-react';
+import UserProfileMenu from '../layout/UserProfileMenu';
+import { useAuth } from '../../hooks/useAuth';
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  onImportResume: () => void;
+  onImportResume?: () => void;
+  activeItem?: string;
+  onNavigate?: (page: 'dashboard' | 'resumes' | 'downloads' | 'templates' | 'categories' | 'cover-letters' | 'job-tracker' | 'editor') => void;
+  onOpenAuth?: () => void;
 }
 
 const menuItems = [
@@ -18,32 +32,51 @@ const menuItems = [
   { icon: Mail, label: 'Cover Letters', id: 'cover-letters' },
   { icon: Briefcase, label: 'Job Tracker', id: 'job-tracker' },
   { icon: Download, label: 'My Downloads', id: 'my-downloads' },
+];
+
+const bottomMenuItems = [
   { icon: CreditCard, label: 'Billing & Plans', id: 'billing' },
   { icon: Settings, label: 'Settings', id: 'settings' },
 ];
 
-const Drawer: React.FC<Props> = ({ open, onClose, onImportResume }) => {
+const Drawer: React.FC<Props> = ({ open, onClose, onImportResume, activeItem, onNavigate, onOpenAuth }) => {
+  const { user, isAuthenticated, signOut } = useAuth();
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
     }
     if (open) {
-      window.addEventListener('keydown', onKey);
+      document.addEventListener('keydown', onKey);
     }
     return () => {
-      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey);
     };
   }, [open, onClose]);
+
+  const handleNav = (id: string) => {
+    if (id === 'dashboard' && onNavigate) onNavigate('dashboard');
+    if (id === 'my-resumes' && onNavigate) onNavigate('resumes');
+    if (id === 'my-downloads' && onNavigate) onNavigate('downloads');
+    if (id === 'templates' && onNavigate) onNavigate('templates');
+    if (id === 'categories' && onNavigate) onNavigate('categories');
+    if (id === 'cover-letters' && onNavigate) onNavigate('cover-letters');
+    if (id === 'job-tracker' && onNavigate) onNavigate('job-tracker');
+    if (id === 'editor' && onNavigate) onNavigate('editor');
+  };
+
+  const handleProfileNav = (page: string) => {
+    if (page === 'billing' && onNavigate) onNavigate('dashboard');
+    if (page === 'profile' && onNavigate) onNavigate('dashboard');
+    if (page === 'profile-settings' && onNavigate) onNavigate('dashboard');
+  };
 
   return (
     <aside className={`drawer ${open ? 'drawer-open' : 'drawer-closed'}`}>
       <div className="drawer-header">
-        <div className="drawer-logo">
-          <span className="drawer-logo-heart">♥</span>
-          <div className="drawer-logo-text">
-            <span className="drawer-brand-name">Loveable</span>
-            <span className="drawer-brand-subtitle">RESUME BUILDER</span>
-          </div>
+        <div className="drawer-brand-mini">
+          <span className="drawer-brand-dot" />
+          <span className="drawer-brand-name">Loveable</span>
         </div>
         <button className="btn btn-icon btn-ghost" onClick={onClose} aria-label="Close menu">
           <X size={18} />
@@ -51,39 +84,55 @@ const Drawer: React.FC<Props> = ({ open, onClose, onImportResume }) => {
       </div>
 
       <div className="drawer-body">
-        <button className="drawer-new-btn">
-          <Plus size={18} />
-          Create New Resume
-        </button>
-
-        <button className="drawer-import-btn" onClick={onImportResume}>
-          <Upload size={18} />
-          Import Existing Resume
-        </button>
-
         <nav className="drawer-nav">
           {menuItems.map((item) => (
-            <button key={item.id} className="drawer-nav-btn">
+            <button
+              key={item.id}
+              className={`drawer-nav-btn ${activeItem === item.id ? 'drawer-nav-btn-active' : ''}`}
+              onClick={() => handleNav(item.id)}
+            >
               <item.icon size={18} />
-              {item.label}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="drawer-divider" />
+
+        <nav className="drawer-nav">
+          {bottomMenuItems.map((item) => (
+            <button
+              key={item.id}
+              className={`drawer-nav-btn ${activeItem === item.id ? 'drawer-nav-btn-active' : ''}`}
+              onClick={() => handleNav(item.id)}
+            >
+              <item.icon size={18} />
+              <span>{item.label}</span>
             </button>
           ))}
         </nav>
       </div>
 
-      <div className="drawer-premium-banner">
-        <h4>
-          <span style={{ fontSize: '16px' }}>♛</span>
-          Unlock Premium
-        </h4>
-        <ul>
-          <li>50+ Premium Templates</li>
-          <li>Unlimited Downloads</li>
-          <li>Multiple Export Options</li>
-          <li>Priority Support</li>
-        </ul>
-        <button className="btn btn-premium-drawer">Upgrade Now</button>
-      </div>
+      {isAuthenticated && user ? (
+        <div className="drawer-footer">
+          <UserProfileMenu
+            user={{
+              displayName: user.displayName,
+              email: user.email,
+              photoURL: user.photoURL,
+            }}
+            onNavigate={handleProfileNav}
+            onSignOut={signOut}
+          />
+        </div>
+      ) : (
+        <div className="drawer-footer">
+          <button className="drawer-signin-btn" onClick={onOpenAuth}>
+            <LogIn size={16} />
+            Sign In
+          </button>
+        </div>
+      )}
     </aside>
   );
 };

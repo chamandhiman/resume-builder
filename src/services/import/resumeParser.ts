@@ -1,5 +1,16 @@
-import { ResumeData, PersonalInfo, Experience, Education, Skill, Project, Certification, Language, generateId } from '../../types';
+import { ResumeData, PersonalInfo, Experience, Education, Skill, Project, Certification, Language, generateId, ResumeSection } from '../../types';
 import { ExtractedResume, ImportWarning } from './types';
+import { createEmptyBlocks } from '../resumeBlocks';
+
+const DEFAULT_SECTIONS: ResumeSection[] = [
+  { id: 'sec-summary', type: 'summary', title: 'Summary', visible: true, order: 0 },
+  { id: 'sec-experience', type: 'experience', title: 'Experience', visible: true, order: 1 },
+  { id: 'sec-education', type: 'education', title: 'Education', visible: true, order: 2 },
+  { id: 'sec-skills', type: 'skills', title: 'Skills', visible: true, order: 3 },
+  { id: 'sec-projects', type: 'projects', title: 'Projects', visible: true, order: 4 },
+  { id: 'sec-certifications', type: 'certifications', title: 'Certifications', visible: true, order: 5 },
+  { id: 'sec-languages', type: 'languages', title: 'Languages', visible: true, order: 6 },
+];
 
 const SECTION_HEADINGS: Record<string, string[]> = {
   summary: ['summary', 'profile', 'professional summary', 'about me', 'about', 'objective', 'professional profile'],
@@ -476,6 +487,9 @@ export function parseResumeText(text: string): { resume: ResumeData; warnings: I
     projects,
     certifications,
     languages,
+    customSections: [],
+    blocks: createEmptyBlocks(),
+    sections: DEFAULT_SECTIONS,
     templateId: 'neon-pro',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

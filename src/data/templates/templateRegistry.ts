@@ -182,3 +182,26 @@ export function searchTemplates(query: string): TemplateRegistryEntry[] {
     );
   });
 }
+
+export interface CategoryData {
+  name: string;
+  description: string;
+  templateCount: number;
+  previewTemplates: TemplateRegistryEntry[];
+}
+
+export function getCategoryData(): CategoryData[] {
+  const map = new Map<string, TemplateRegistryEntry[]>();
+  for (const template of templateRegistry) {
+    const existing = map.get(template.category) || [];
+    existing.push(template);
+    map.set(template.category, existing);
+  }
+
+  return Array.from(map.entries()).map(([name, templates]) => ({
+    name,
+    description: templates[0].description,
+    templateCount: templates.length,
+    previewTemplates: templates.slice(0, 4),
+  }));
+}

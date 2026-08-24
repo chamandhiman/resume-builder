@@ -59,6 +59,60 @@ export interface Language {
   proficiency?: string;
 }
 
+export type ResumeBlockType =
+  | 'heading'
+  | 'paragraph'
+  | 'bullet-list'
+  | 'numbered-list'
+  | 'divider'
+  | 'spacer'
+  | 'experience'
+  | 'education'
+  | 'skills'
+  | 'projects'
+  | 'certifications'
+  | 'languages'
+  | 'custom-section'
+  | 'personal-info'
+  | 'table';
+
+export interface ResumeBlock {
+  id: string;
+  type: ResumeBlockType;
+  content: unknown;
+  title?: string;
+  visible?: boolean;
+  style?: Record<string, string | number>;
+}
+
+export interface CustomSectionItem {
+  id: string;
+  content: string;
+}
+
+export interface CustomSection {
+  id: string;
+  title: string;
+  items: CustomSectionItem[];
+}
+
+export type ResumeSectionType =
+  | 'summary'
+  | 'experience'
+  | 'education'
+  | 'skills'
+  | 'projects'
+  | 'certifications'
+  | 'languages';
+
+export interface ResumeSection {
+  id: string;
+  type: ResumeSectionType;
+  title: string;
+  visible: boolean;
+  order: number;
+}
+
 export interface ResumeData {
   id: string;
   templateId: string;
@@ -70,11 +124,14 @@ export interface ResumeData {
   projects: Project[];
   certifications: Certification[];
   languages: Language[];
+  customSections: CustomSection[];
+  blocks: ResumeBlock[];
+  sections: ResumeSection[];
   createdAt: string;
   updatedAt: string;
 }
 
-export type TemplateComponent = (props: { resume: ResumeData }) => unknown;
+export type TemplateComponent = React.FC<{ resume: ResumeData }>;
 
 export type TemplateIndustry =
   | 'Technology'
@@ -139,4 +196,43 @@ export interface EditorState {
 
 export function generateId(prefix = 'id'): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export interface CoverLetter {
+  id: string;
+  title: string;
+  recipientName: string;
+  companyName: string;
+  jobTitle: string;
+  jobDescription: string;
+  opening: string;
+  body: string;
+  closing: string;
+  senderName: string;
+  senderEmail: string;
+  senderPhone: string;
+  resumeId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface JobApplication {
+  id: string;
+  companyName: string;
+  jobTitle: string;
+  location: string;
+  employmentType: string;
+  jobUrl: string;
+  salary?: string;
+  status: 'saved' | 'applied' | 'screening' | 'interview' | 'offer' | 'rejected' | 'withdrawn';
+  appliedDate?: string;
+  interviewDate?: string;
+  followUpDate?: string;
+  contactName?: string;
+  contactEmail?: string;
+  notes?: string;
+  resumeId?: string;
+  coverLetterId?: string;
+  createdAt: string;
+  updatedAt: string;
 }

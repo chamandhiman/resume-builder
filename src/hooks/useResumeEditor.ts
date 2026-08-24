@@ -1,47 +1,66 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { ResumeData } from '../types';
 
 const MAX_HISTORY = 50;
 
-export function useResumeEditor(initialData: ResumeData) {
-  const [history, setHistory] = useState<ResumeData[]>([initialData]);
-  const [historyIndex, setHistoryIndex] = useState(0);
-  const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+interface EditorState {
+  history: ResumeData[];
+  historyIndex: number;
+}
 
-  const currentData = history[historyIndex] ?? initialData;
+export function useResumeEditor(initialData: ResumeData) {
+  const [editorState, setEditorState] = useState<EditorState>({ history: [initialData], historyIndex: 0 });
+  const initialRef = useRef(initialData);
+
+  useEffect(() => {
+    initialRef.current = initialData;
+    setEditorState({ history: [initialData], historyIndex: 0 });
+  }, [initialData.id, initialData.updatedAt]);
+
+  const currentData = editorState.history[editorState.historyIndex] ?? initialRef.current;
 
   const updateData = useCallback((updater: (prev: ResumeData) => ResumeData) => {
-    setHistory((prev) => {
-      const current = prev[historyIndex] ?? initialData;
+    setEditorState((prev) => {
+      const current = prev.history[prev.historyIndex] ?? initialRef.current;
       const updated = updater(current);
-      const newHistory = prev.slice(0, historyIndex + 1);
+      const newHistory = prev.history.slice(0, prev.historyIndex + 1);
       newHistory.push(updated);
       if (newHistory.length > MAX_HISTORY) newHistory.shift();
-      return newHistory;
+      const newIndex = Math.min(newHistory.length - 1, MAX_HISTORY - 1);
+      return { history: newHistory, historyIndex: newIndex };
     });
-    setHistoryIndex((prev) => Math.min(prev + 1, MAX_HISTORY - 1));
-  }, [historyIndex, initialData]);
+  }, []);
 
   const undo = useCallback(() => {
-    if (historyIndex > 0) setHistoryIndex((i) => i - 1);
-  }, [historyIndex]);
+    setEditorState((prev) => {
+      if (prev.historyIndex > 0) {
+        return { ...prev, historyIndex: prev.historyIndex - 1 };
+      }
+      return prev;
+    });
+  }, []);
 
   const redo = useCallback(() => {
-    if (historyIndex < history.length - 1) setHistoryIndex((i) => i + 1);
-  }, [historyIndex, history.length]);
+    setEditorState((prev) => {
+      if (prev.historyIndex < prev.history.length - 1) {
+        return { ...prev, historyIndex: prev.historyIndex + 1 };
+      }
+      return prev;
+    });
+  }, []);
 
-  const canUndo = historyIndex > 0;
-  const canRedo = historyIndex < history.length - 1;
+  const canUndo = editorState.historyIndex > 0;
+  const canRedo = editorState.historyIndex < editorState.history.length - 1;
 
   const replaceData = useCallback((newData: ResumeData) => {
-    setHistory((prev) => {
-      const newHistory = prev.slice(0, historyIndex + 1);
+    setEditorState((prev) => {
+      const newHistory = prev.history.slice(0, prev.historyIndex + 1);
       newHistory.push(newData);
       if (newHistory.length > MAX_HISTORY) newHistory.shift();
-      return newHistory;
+      const newIndex = Math.min(newHistory.length - 1, MAX_HISTORY - 1);
+      return { history: newHistory, historyIndex: newIndex };
     });
-    setHistoryIndex((prev) => Math.min(prev + 1, MAX_HISTORY - 1));
-  }, [historyIndex]);
+  }, []);
 
   return { data: currentData, updateData, replaceData, undo, redo, canUndo, canRedo };
 }

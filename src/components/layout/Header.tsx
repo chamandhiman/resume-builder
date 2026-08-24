@@ -1,32 +1,32 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Menu, Bell, HelpCircle, Download, Crown, Heart, LogIn, LogOut } from 'lucide-react';
-import { useAuth } from '../../hooks/useAuth';
+import { Menu, Bell, HelpCircle, Download } from 'lucide-react';
 
 interface Props {
-  resumeTitle: string;
+  resumeTitle?: string;
+  pageTitle?: string;
   onExportPDF: () => void;
   onExportDOCX: () => void;
   onExportTXT: () => void;
   onExportHTML: () => void;
   onToggleMenu?: () => void;
-  onOpenAuth?: () => void;
   saveStatus?: 'saved' | 'saving';
   exportStatus?: { loading: boolean; error: string | null };
 }
 
-const Header: React.FC<Props> = ({ resumeTitle, onExportPDF, onExportDOCX, onExportTXT, onExportHTML, onToggleMenu, onOpenAuth, saveStatus = 'saved', exportStatus }) => {
-  const { isAuthenticated, user, signOut } = useAuth();
+const Header: React.FC<Props> = ({
+  resumeTitle,
+  pageTitle,
+  onExportPDF,
+  onExportDOCX,
+  onExportTXT,
+  onExportHTML,
+  onToggleMenu,
+  saveStatus = 'saved',
+  exportStatus,
+}) => {
   const isExporting = exportStatus?.loading;
   const [downloadOpen, setDownloadOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
-
-  const handleSignOut = async () => {
-    try {
-      await signOut();
-    } catch {
-      // ignore
-    }
-  };
 
   useEffect(() => {
     if (!downloadOpen) return;
@@ -47,7 +47,7 @@ const Header: React.FC<Props> = ({ resumeTitle, onExportPDF, onExportDOCX, onExp
       </button>
 
       <div className="header-brand">
-        <Heart size={22} className="header-brand-icon" fill="currentColor" />
+        <span className="header-brand-icon">♥</span>
         <div className="header-brand-text">
           <span className="header-brand-name">Loveable</span>
           <span className="header-brand-subtitle">RESUME BUILDER</span>
@@ -57,11 +57,7 @@ const Header: React.FC<Props> = ({ resumeTitle, onExportPDF, onExportDOCX, onExp
       <div className="header-divider" />
 
       <div className="header-resume-name">
-        <span className="resume-title-text">{resumeTitle}</span>
-        <div className="save-status">
-          <span className="save-dot" />
-          <span>{isExporting ? 'Generating...' : 'All changes saved'}</span>
-        </div>
+        <span className="resume-title-text">{resumeTitle || pageTitle || 'Dashboard'}</span>
       </div>
 
       <div className="header-spacer" />
@@ -97,11 +93,6 @@ const Header: React.FC<Props> = ({ resumeTitle, onExportPDF, onExportDOCX, onExp
           )}
         </div>
 
-        <button className="btn btn-upgrade">
-          <Crown size={14} />
-          Upgrade to Premium
-        </button>
-
         <button className="btn btn-icon btn-ghost" aria-label="help">
           <HelpCircle size={16} />
         </button>
@@ -109,23 +100,6 @@ const Header: React.FC<Props> = ({ resumeTitle, onExportPDF, onExportDOCX, onExp
         <button className="btn btn-icon btn-ghost" aria-label="notifications">
           <Bell size={16} />
         </button>
-
-        {isAuthenticated && user ? (
-          <div className="header-user">
-            <div className="header-avatar">
-              {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
-            </div>
-            <span className="header-user-name">{user.displayName || user.email}</span>
-            <button className="btn btn-icon btn-ghost" aria-label="sign out" onClick={handleSignOut}>
-              <LogOut size={16} />
-            </button>
-          </div>
-        ) : (
-          <button className="btn btn-outline" onClick={onOpenAuth}>
-            <LogIn size={14} />
-            Sign In
-          </button>
-        )}
       </div>
     </header>
   );

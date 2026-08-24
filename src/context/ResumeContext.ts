@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import { ResumeData, PersonalInfo, Experience, Education, Skill, Project, Certification, Language } from '../types';
+import { ResumeData, PersonalInfo, Experience, Education, Skill, Project, Certification, Language, ResumeBlock, CustomSection, CustomSectionItem, ResumeSection, generateId } from '../types';
 
 export interface ResumeContextValue {
   resume: ResumeData;
@@ -25,11 +25,34 @@ export interface ResumeContextValue {
   addLanguage: () => void;
   updateLanguage: (id: string, patch: Partial<Language>) => void;
   deleteLanguage: (id: string) => void;
+  addCustomSection: (title: string) => void;
+  updateCustomSection: (id: string, patch: Partial<CustomSection>) => void;
+  deleteCustomSection: (id: string) => void;
+  addCustomSectionItem: (sectionId: string) => void;
+  updateCustomSectionItem: (sectionId: string, itemId: string, content: string) => void;
+  deleteCustomSectionItem: (sectionId: string, itemId: string) => void;
   setTemplateId: (id: string) => void;
   undo: () => void;
   redo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  blocks: ResumeBlock[];
+  addBlockAfter: (afterId: string | 'start', block: ResumeBlock) => void;
+  updateBlock: (id: string, patch: Partial<ResumeBlock>) => void;
+  updateBlockContent: (id: string, content: unknown) => void;
+  updateBlockStyle: (id: string, style: Record<string, string | number>) => void;
+  deleteBlock: (id: string) => void;
+  duplicateBlock: (id: string) => void;
+  addItemToBlock: (blockId: string, item: unknown) => void;
+  updateItemInBlock: (blockId: string, itemIndex: number, patch: unknown) => void;
+  deleteItemFromBlock: (blockId: string, itemIndex: number) => void;
+  reorderBlockItems: (blockId: string, fromIndex: number, toIndex: number) => void;
+  reorderBlocks: (fromIndex: number, toIndex: number) => void;
+  createNewBlankResume: () => void;
+  sections: ResumeSection[];
+  updateSection: (id: string, patch: Partial<ResumeSection>) => void;
+  deleteSection: (id: string) => void;
+  reorderSections: (fromIndex: number, toIndex: number) => void;
 }
 
 export const ResumeContext = createContext<ResumeContextValue | null>(null);
