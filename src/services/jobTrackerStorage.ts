@@ -53,8 +53,8 @@ export const jobTrackerStorage = {
         list.unshift(meta);
       }
       localStorage.setItem(LIST_KEY, JSON.stringify(list));
-    } catch (err) {
-      console.error('jobTrackerStorage.save failed:', err);
+    } catch {
+      // ignore
     }
   },
 
@@ -76,8 +76,8 @@ export const jobTrackerStorage = {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
       const list = this.list().filter((r) => r.id !== id);
       localStorage.setItem(LIST_KEY, JSON.stringify(list));
-    } catch (err) {
-      console.error('jobTrackerStorage.delete failed:', err);
+    } catch {
+      // ignore
     }
   },
 

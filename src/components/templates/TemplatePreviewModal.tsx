@@ -1,7 +1,6 @@
 import React from 'react';
 import { TemplateRegistryEntry } from '../../data/templates/templateRegistry';
 import { templateAccessService } from '../../services/templateAccessService';
-import { createPreviewResumeData } from '../../data/templates/templatePreviewData';
 import { ResumePreviewProvider } from '../../context/ResumePreviewProvider';
 
 interface TemplatePreviewModalProps {
@@ -14,8 +13,8 @@ interface TemplatePreviewModalProps {
 const TemplatePreviewModal: React.FC<TemplatePreviewModalProps> = ({ template, onClose, onUse, isCurrentTemplate }) => {
   const isPremium = template.isPremium;
   const isUnlocked = templateAccessService.isTemplateUnlocked(template.id);
-  const previewData = createPreviewResumeData(template.id);
-  const TemplateComponent = template.component;
+  const PreviewComponent = template.component;
+  const previewData = template.createTemplate();
 
   return (
     <div className="template-preview-overlay" onClick={onClose}>
@@ -31,10 +30,12 @@ const TemplatePreviewModal: React.FC<TemplatePreviewModalProps> = ({ template, o
         </div>
 
         <div className="template-preview-body">
-          <div className="template-preview-canvas">
-            <ResumePreviewProvider data={previewData}>
-              <TemplateComponent resume={previewData} />
-            </ResumePreviewProvider>
+          <div className="template-preview-canvas" style={{ overflow: 'hidden', background: '#f1f5f9' }}>
+            <div style={{ width: 794, transform: 'scale(0.72)', transformOrigin: 'top center', margin: '20px auto -300px' }}>
+              <ResumePreviewProvider data={previewData}>
+                <PreviewComponent resume={previewData} />
+              </ResumePreviewProvider>
+            </div>
           </div>
         </div>
 

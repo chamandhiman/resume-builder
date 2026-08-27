@@ -19,8 +19,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
         setUser(u);
         setLoading(false);
       });
-    } catch (err) {
-      console.error('Auth initialization failed:', err);
+    } catch {
       setLoading(false);
     }
     unsubscribeRef.current = unsubscribe;

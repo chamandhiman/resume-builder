@@ -46,6 +46,7 @@ export interface ResumeContextValue {
   addItemToBlock: (blockId: string, item: unknown) => void;
   updateItemInBlock: (blockId: string, itemIndex: number, patch: unknown) => void;
   deleteItemFromBlock: (blockId: string, itemIndex: number) => void;
+  duplicateItemInBlock: (blockId: string, itemIndex: number) => void;
   reorderBlockItems: (blockId: string, fromIndex: number, toIndex: number) => void;
   reorderBlocks: (fromIndex: number, toIndex: number) => void;
   createNewBlankResume: () => void;

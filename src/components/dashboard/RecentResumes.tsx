@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { FileText, Edit, Copy, Download, Trash2 } from 'lucide-react';
+import { FileText, Edit, Trash2 } from 'lucide-react';
 import { CloudResumeMeta } from '../../services/cloudResumeService';
 import { getTemplateById } from '../../data/templates/templateRegistry';
 
@@ -13,8 +13,6 @@ interface ResumeMeta {
 interface Props {
   resumes: ResumeMeta[];
   onEdit: (id: string) => void;
-  onDuplicate: (id: string) => void;
-  onDownload: (id: string) => void;
   onDelete: (id: string) => void;
   onCreateNew: () => void;
   onImport: () => void;
@@ -36,7 +34,7 @@ const formatRelativeTime = (iso?: string) => {
   return date.toLocaleDateString();
 };
 
-const RecentResumes: React.FC<Props> = ({ resumes, onEdit, onDuplicate, onDownload, onDelete, onCreateNew, onImport, onViewAll }) => {
+const RecentResumes: React.FC<Props> = ({ resumes, onEdit, onDelete, onCreateNew, onImport, onViewAll }) => {
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const deletePopoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -72,6 +70,11 @@ const RecentResumes: React.FC<Props> = ({ resumes, onEdit, onDuplicate, onDownlo
     },
     [onDelete]
   );
+
+  const handleEditClick = useCallback((id: string) => {
+    setDeleteTargetId(null);
+    onEdit(id);
+  }, [onEdit]);
 
   if (!resumes.length) {
     return (
@@ -119,25 +122,9 @@ const RecentResumes: React.FC<Props> = ({ resumes, onEdit, onDuplicate, onDownlo
                   className="btn btn-icon btn-ghost"
                   title="Edit"
                   aria-label="Edit resume"
-                  onClick={(e) => { e.stopPropagation(); onEdit(resume.id); }}
+                  onClick={(e) => { e.stopPropagation(); handleEditClick(resume.id); }}
                 >
                   <Edit size={14} />
-                </button>
-                <button
-                  className="btn btn-icon btn-ghost"
-                  title="Duplicate"
-                  aria-label="Duplicate resume"
-                  onClick={(e) => { e.stopPropagation(); onDuplicate(resume.id); }}
-                >
-                  <Copy size={14} />
-                </button>
-                <button
-                  className="btn btn-icon btn-ghost"
-                  title="Download"
-                  aria-label="Download resume"
-                  onClick={(e) => { e.stopPropagation(); onDownload(resume.id); }}
-                >
-                  <Download size={14} />
                 </button>
                 <button
                   className="btn btn-icon btn-ghost"

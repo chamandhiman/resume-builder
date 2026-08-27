@@ -5,13 +5,13 @@ import {
 import {
   Undo, Redo, ZoomIn, ZoomOut, Maximize2, Type,
   Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight,
-  AlignJustify, ChevronDown, Eye, Trash2, Palette
+  AlignJustify, ChevronDown, Download, Trash2, Palette
 } from 'lucide-react';
 import { useActiveEditable, getLastActiveBlockId, getActiveEditableElement } from '../../hooks/useActiveEditable';
 import { useResume } from '../../hooks/useResume';
 import { ResumeBlockType } from '../../types';
 import { fontRegistry, loadFont } from '../../services/fontRegistry';
-import { getFontCss } from '../../config/fonts';
+import { getFontCss, extractFontFamilyFromCss } from '../../config/fonts';
 import { applyTextStyle, applyBlockStyle, normalizeRichTextDOM, getComputedStyleValues } from '../../utils/applyTextStyle';
 
 interface Props {
@@ -21,11 +21,26 @@ interface Props {
   onRedo: () => void;
   canUndo: boolean;
   canRedo: boolean;
-  onPreview: () => void;
   onFit: () => void;
+  onExportPDF: () => void;
+  onExportDOCX: () => void;
+  onExportTXT: () => void;
+  onExportHTML: () => void;
+  exportStatus?: { loading: boolean; error: string | null };
 }
 
 const FONT_SIZES = [10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48];
+const DEFAULT_FONT_SIZE = 14;
+
+function getFontSizeValue(block?: { style?: Record<string, string | number> }): string {
+  const rawValue = block?.style?.fontSize;
+  if (rawValue === undefined || rawValue === null || rawValue === '') {
+    return String(DEFAULT_FONT_SIZE);
+  }
+
+  const parsed = parseFloat(String(rawValue));
+  return Number.isFinite(parsed) ? String(parsed) : String(DEFAULT_FONT_SIZE);
+}
 
 const TEXT_COLORS = [
   { label: 'Default / Inherit', value: 'inherit' },
@@ -48,10 +63,10 @@ const TEXT_STYLES: { label: string; type: ResumeBlockType; style: Record<string,
   { label: 'Caption', type: 'paragraph', style: { fontSize: 9, color: '#999999', lineHeight: 1.4 } },
 ];
 
-const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canRedo, onPreview, onFit }) => {
+const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canRedo, onFit, onExportPDF, onExportDOCX, onExportTXT, onExportHTML, exportStatus }) => {
   const { updateBlock, deleteBlock, updateBlockStyle, blocks } = useResume();
-  const [fontFamily, setFontFamily] = useState('Poppins');
-  const [fontSize, setFontSize] = useState(14);
+  const [fontFamily, setFontFamily] = useState<string>(() => (fontRegistry[0]?.id ?? 'poppins'));
+  const [fontSize, setFontSize] = useState<string>(String(DEFAULT_FONT_SIZE));
   const [activeFormats, setActiveFormats] = useState({
     bold: false,
     italic: false,
@@ -66,6 +81,8 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
   const [showTextStyleDropdown, setShowTextStyleDropdown] = useState(false);
   const [textStyleDropdownPos, setTextStyleDropdownPos] = useState<{ top: number; left: number } | null>(null);
   const [customColor, setCustomColor] = useState('#000000');
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [downloadMenuPos, setDownloadMenuPos] = useState<{ top: number; left: number } | null>(null);
   const savedRangeRef = useRef<Range | null>(null);
   const savedElementRef = useRef<HTMLElement | null>(null);
   const toolbarActionRef = useRef(false);
@@ -75,6 +92,8 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
   const colorButtonRef = useRef<HTMLButtonElement | null>(null);
   const textStyleButtonRef = useRef<HTMLButtonElement | null>(null);
   const textStyleDropdownRef = useRef<HTMLDivElement | null>(null);
+  const downloadButtonRef = useRef<HTMLButtonElement | null>(null);
+  const downloadDropdownRef = useRef<HTMLDivElement | null>(null);
   const { triggerSave } = useActiveEditable(() => {});
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -135,19 +154,29 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
 
   const syncFontState = useCallback(() => {
     if (toolbarActionRef.current) return;
+    const currentBlockId = getCurrentBlockId();
+    const selectedBlock = currentBlockId ? blocks.find((block) => block.id === currentBlockId) : undefined;
+    const blockFontSize = getFontSizeValue(selectedBlock);
+
     const el = getActiveEditableElement();
-    if (!el) return;
+    if (!el) {
+      setFontSize(blockFontSize);
+      return;
+    }
+
     const values = getComputedStyleValues(el as HTMLElement);
-    const family = values.fontFamily?.replace(/['"]/g, '').split(',')[0].trim();
-    const size = parseInt(values.fontSize || '0', 10);
-    const registeredFont = fontRegistry.find((f) => f.family === family);
-    if (registeredFont) {
-      setFontFamily(family);
+    const cssFont = values.fontFamily || '';
+    const familyId = extractFontFamilyFromCss(cssFont) || null;
+    const size = parseFloat(values.fontSize || '0');
+    if (familyId) {
+      setFontFamily(familyId);
     }
-    if (Number.isFinite(size)) {
-      setFontSize(size);
+    if (Number.isFinite(size) && size > 0) {
+      setFontSize(String(size));
+    } else {
+      setFontSize(blockFontSize);
     }
-  }, []);
+  }, [blocks, getCurrentBlockId]);
 
   const getCurrentBlockType = useCallback((): string => {
     const el = getActiveEditableElement();
@@ -217,10 +246,6 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
       applyTextStyle('textDecoration', 'underline');
     } else if (command === 'foreColor' && value) {
       applyTextStyle('color', value);
-    } else if (command === 'fontName' && value) {
-      applyTextStyle('fontFamily', value);
-    } else if (command === 'fontSize' && value) {
-      applyTextStyle('fontSize', value);
     }
     const el = getActiveEditableElement();
     if (el) {
@@ -334,19 +359,19 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
   };
 
   const handleFontChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const font = e.target.value;
+    const fontId = e.target.value;
     toolbarActionRef.current = true;
     try {
-      setFontFamily(font);
+      setFontFamily(fontId);
       restoreSelection();
       const blockId = getCurrentBlockId();
       if (!blockId) return;
-      updateBlockStyle(blockId, { fontFamily: getFontCss(font) });
+      // persist block-level font family as CSS string
+      updateBlockStyle(blockId, { fontFamily: getFontCss(fontId) });
       try {
-        await loadFont(font);
+        await loadFont(fontId);
       } catch {}
       ensureEditableParent();
-      applyTextStyle('fontFamily', getFontCss(font));
       const el = getActiveEditableElement();
       if (el) {
         triggerSave(el);
@@ -363,16 +388,19 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
   };
 
   const handleSizeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const size = parseInt(e.target.value, 10);
+    const size = Number.parseInt(e.target.value, 10);
+    if (!Number.isFinite(size)) return;
+
     toolbarActionRef.current = true;
+    const nextSize = String(size);
     try {
-      setFontSize(size);
+      setFontSize(nextSize);
       restoreSelection();
       const blockId = getCurrentBlockId();
       if (!blockId) return;
-      updateBlockStyle(blockId, { fontSize: size });
+      // store as CSS px string to avoid losing existing properties
+      updateBlockStyle(blockId, { fontSize: `${size}px` });
       ensureEditableParent();
-      applyTextStyle('fontSize', `${size}px`);
       const el = getActiveEditableElement();
       if (el) {
         triggerSave(el);
@@ -403,6 +431,10 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
   }, [getCurrentBlockId, deleteBlock]);
 
   useEffect(() => {
+    syncFontState();
+  }, [blocks, syncFontState]);
+
+  useEffect(() => {
     function onSelectionChange() {
       syncActiveFormats();
       syncFontState();
@@ -424,6 +456,7 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
       if (e.key === 'Escape') {
         setShowColorPicker(false);
         setShowTextStyleDropdown(false);
+        setDownloadOpen(false);
       }
     }
 
@@ -464,6 +497,31 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
       window.removeEventListener('resize', updatePosition);
     };
   }, [showColorPicker]);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (!downloadOpen) return;
+      const target = e.target as Node;
+      if (downloadDropdownRef.current && downloadDropdownRef.current.contains(target)) return;
+      setDownloadOpen(false);
+    }
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setDownloadOpen(false);
+      }
+    }
+
+    if (downloadOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDown);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [downloadOpen]);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -518,6 +576,41 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
     };
   }, [showTextStyleDropdown]);
 
+  useEffect(() => {
+    function updatePosition() {
+      if (!downloadOpen || !downloadButtonRef.current) return;
+      const rect = downloadButtonRef.current.getBoundingClientRect();
+      const dropdownWidth = 160;
+      const dropdownHeight = 200;
+
+      let top = rect.bottom + 4;
+      let left = rect.right - dropdownWidth;
+
+      if (top + dropdownHeight > window.innerHeight) {
+        top = rect.top - dropdownHeight - 4;
+      }
+      if (left < 8) {
+        left = 8;
+      }
+      if (left + dropdownWidth > window.innerWidth) {
+        left = window.innerWidth - dropdownWidth - 12;
+      }
+
+      setDownloadMenuPos({ top, left });
+    }
+
+    if (downloadOpen) {
+      updatePosition();
+      window.addEventListener('scroll', updatePosition, true);
+      window.addEventListener('resize', updatePosition);
+    }
+
+    return () => {
+      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('resize', updatePosition);
+    };
+  }, [downloadOpen]);
+
   const currentBlockType = getCurrentBlockType();
   const currentTextStyle = TEXT_STYLES.find(s => s.type === currentBlockType) || TEXT_STYLES[0];
 
@@ -529,12 +622,14 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
         const related = e.relatedTarget as Node | null;
         if (related && (
           (colorPickerRef.current && colorPickerRef.current.contains(related)) ||
-          (textStyleDropdownRef.current && textStyleDropdownRef.current.contains(related))
+          (textStyleDropdownRef.current && textStyleDropdownRef.current.contains(related)) ||
+          (downloadDropdownRef.current && downloadDropdownRef.current.contains(related))
         )) {
           return;
         }
         if (showColorPicker) scheduleHideColorPicker();
         if (showTextStyleDropdown) scheduleHideTextStyleDropdown();
+        if (downloadOpen) setDownloadOpen(false);
       }}
     >
       <div className="toolbar-group">
@@ -569,7 +664,7 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
             aria-label="Font family"
           >
             {fontRegistry.map((font) => (
-              <option key={font.id} value={font.family}>
+              <option key={font.id} value={font.id}>
                 {font.family}
               </option>
             ))}
@@ -578,7 +673,7 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
         <div className="toolbar-select-wrap">
           <select
             className="toolbar-select"
-            value={fontSize}
+            value={String(fontSize)}
             onChange={handleSizeChange}
             onMouseDown={handleSizeMouseDown}
             aria-label="Font size"
@@ -739,11 +834,52 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
 
       <div className="toolbar-spacer" />
 
-      <div className="toolbar-group">
-        <button className="btn btn-preview" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); onPreview(); }}>
-          <Eye size={14} />
-          Preview
-        </button>
+      <div className="toolbar-group" style={{ position: 'relative' }}>
+        <div className="download-dropdown" ref={downloadDropdownRef}>
+          <button ref={downloadButtonRef} className="btn btn-download" disabled={exportStatus?.loading} onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={() => setDownloadOpen((o) => !o)}>
+            <Download size={14} />
+            Download
+            <span className="download-chevron">▾</span>
+          </button>
+        </div>
+        {downloadOpen && downloadMenuPos && createPortal(
+          <div
+            ref={downloadDropdownRef}
+            className="download-menu"
+            onMouseEnter={() => clearHideTimer()}
+            onMouseLeave={(e) => {
+              const related = e.relatedTarget as Node | null;
+              if (related && downloadButtonRef.current && downloadButtonRef.current.contains(related)) return;
+              setDownloadOpen(false);
+            }}
+            style={{
+              position: 'fixed',
+              top: downloadMenuPos.top,
+              left: downloadMenuPos.left,
+              zIndex: 100001,
+            }}
+          >
+            <button className="download-menu-item" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={() => { onExportPDF(); setDownloadOpen(false); }} disabled={exportStatus?.loading}>
+              <Download size={14} />
+              PDF
+              <span className="format-badge">A4</span>
+            </button>
+            <button className="download-menu-item" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={() => { onExportDOCX(); setDownloadOpen(false); }} disabled={exportStatus?.loading}>
+              <Download size={14} />
+              DOCX
+              <span className="format-badge">.docx</span>
+            </button>
+            <button className="download-menu-item" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={() => { onExportTXT(); setDownloadOpen(false); }} disabled={exportStatus?.loading}>
+              <Download size={14} />
+              TXT
+            </button>
+            <button className="download-menu-item" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={() => { onExportHTML(); setDownloadOpen(false); }} disabled={exportStatus?.loading}>
+              <Download size={14} />
+              HTML
+            </button>
+          </div>,
+          document.body
+        )}
       </div>
 
       {showColorPicker && colorPickerPos && createPortal(

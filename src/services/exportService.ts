@@ -21,12 +21,25 @@ export const exportService = {
         return { success: false, error: 'Invalid resume data.' };
       }
 
+      const hasBlocks = (data.blocks || []).some((block: any) => {
+        if (typeof block.content === 'string') return block.content.trim().length > 0;
+        if (Array.isArray(block.content)) return block.content.length > 0;
+        return false;
+      });
       const hasContent = [
+        data.personalInfo?.fullName,
+        data.personalInfo?.jobTitle,
+        data.personalInfo?.email,
+        data.personalInfo?.phone,
+        data.personalInfo?.location,
         data.summary,
         ...data.experience.map((e: any) => e.company),
         ...data.education.map((e: any) => e.institution),
         ...data.skills.map((s: any) => s.name),
-      ].some(Boolean);
+        ...(data.projects || []).map((p: any) => p.name || p.description),
+        ...(data.certifications || []).map((c: any) => c.name),
+        ...(data.languages || []).map((l: any) => l.name),
+      ].some(Boolean) || hasBlocks || (data.customSections || []).some((s: any) => (s.items || []).length > 0);
 
       if (!hasContent) {
         return { success: false, error: 'Add some resume content before downloading.' };
@@ -127,6 +140,10 @@ export const exportService = {
           case 'languages':
           case 'custom-section':
           case 'personal-info':
+          case 'profile':
+          case 'contact':
+          case 'profile-image':
+          case 'social-links':
             if (text) blockLines.push(text, '');
             break;
           default:

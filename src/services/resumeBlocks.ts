@@ -1,4 +1,4 @@
-import { ResumeData, ResumeBlock, Experience, Education, Skill, Project, Certification, Language, CustomSection, generateId } from '../types';
+import { ResumeData, ResumeBlock, Experience, Education, Skill, Project, Certification, Language, CustomSection, generateId, ProfileWidgetData, ContactWidgetData, ProfileImageWidgetData, SocialLinksWidgetData } from '../types';
 
 export type { ResumeBlock } from '../types';
 
@@ -155,12 +155,56 @@ function customSectionBlock(title: string, items: { id: string; content: string 
   };
 }
 
-function personalInfoBlock(info: { fullName: string; jobTitle: string; email: string; phone: string; location: string; linkedin?: string; github?: string; website?: string }): ResumeBlock {
+function personalInfoBlock(info: { fullName: string; jobTitle: string; email: string; phone: string; location: string; linkedin?: string; github?: string; website?: string; photo?: string }): ResumeBlock {
   return {
     id: generateId('blk'),
     type: 'personal-info',
     title: 'Personal Information',
     content: info,
+    visible: true,
+    style: {},
+  };
+}
+
+function profileBlock(data: ProfileWidgetData): ResumeBlock {
+  return {
+    id: generateId('blk'),
+    type: 'profile',
+    title: 'Profile',
+    content: data,
+    visible: true,
+    style: {},
+  };
+}
+
+function contactBlock(data: ContactWidgetData): ResumeBlock {
+  return {
+    id: generateId('blk'),
+    type: 'contact',
+    title: 'Contact Information',
+    content: data,
+    visible: true,
+    style: {},
+  };
+}
+
+function profileImageBlock(data: ProfileImageWidgetData): ResumeBlock {
+  return {
+    id: generateId('blk'),
+    type: 'profile-image',
+    title: 'Profile Image',
+    content: data,
+    visible: true,
+    style: {},
+  };
+}
+
+function socialLinksBlock(data: SocialLinksWidgetData): ResumeBlock {
+  return {
+    id: generateId('blk'),
+    type: 'social-links',
+    title: 'Social Links',
+    content: data,
     visible: true,
     style: {},
   };
@@ -256,4 +300,4 @@ export function ensureBlocks(resume: ResumeData): ResumeBlock[] {
   return migrateResumeToBlocks(resume);
 }
 
-export { headingBlock, paragraphBlock, bulletBlock, dividerBlock, spacerBlock, experienceBlock, educationBlock, skillsBlock, projectsBlock, certificationsBlock, languagesBlock, customSectionBlock, personalInfoBlock, tableBlock };
+export { headingBlock, paragraphBlock, bulletBlock, dividerBlock, spacerBlock, experienceBlock, educationBlock, skillsBlock, projectsBlock, certificationsBlock, languagesBlock, customSectionBlock, personalInfoBlock, profileBlock, contactBlock, profileImageBlock, socialLinksBlock, tableBlock };

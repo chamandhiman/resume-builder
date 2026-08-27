@@ -1,7 +1,6 @@
 import React, { useMemo, useState, memo, useCallback } from 'react';
 import { TemplateRegistryEntry, templateCategories, getTemplatesByCategory, getTemplatesByIndustry, searchTemplates, templateRegistry } from '../../data/templates';
 import { templateAccessService } from '../../services/templateAccessService';
-import { createPreviewResumeData } from '../../data/templates/templatePreviewData';
 import { ResumePreviewProvider } from '../../context/ResumePreviewProvider';
 import { Check } from 'lucide-react';
 
@@ -64,6 +63,13 @@ const TemplatePanel: React.FC<Props> = ({ selected, onSelect, onChoose, appliedT
 
         {tab === 'Templates' ? (
           <>
+            {allTemplates.length === 0 && (
+              <div className="template-empty-state" style={{ padding: 24, color: '#475569', textAlign: 'center' }}>
+                <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 8, color: '#1e293b' }}>No templates available</div>
+                <div style={{ fontSize: 13, lineHeight: 1.6 }}>The template library is currently empty. The app remains fully editable without a selected resume template.</div>
+              </div>
+            )}
+
             {freeTemplates.length > 0 && (
               <>
                 <div className="template-section-title">Free Templates</div>
@@ -126,7 +132,7 @@ interface TemplatePanelCardProps {
 }
 
 const TemplatePanelCard: React.FC<TemplatePanelCardProps> = memo(({ template, selected, applied, onSelect }) => {
-  const previewData = createPreviewResumeData(template.id);
+  const previewData = template.createTemplate();
   const TemplateComponent = template.component;
   const isPremium = template.isPremium;
   const isUnlocked = templateAccessService.isTemplateUnlocked(template.id);

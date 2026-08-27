@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   LayoutDashboard,
   FileText,
@@ -11,6 +11,8 @@ import {
   Settings,
   X,
   LogIn,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import UserProfileMenu from '../layout/UserProfileMenu';
 import { useAuth } from '../../hooks/useAuth';
@@ -22,6 +24,8 @@ interface Props {
   activeItem?: string;
   onNavigate?: (page: 'dashboard' | 'resumes' | 'downloads' | 'templates' | 'categories' | 'cover-letters' | 'job-tracker' | 'editor') => void;
   onOpenAuth?: () => void;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
 }
 
 const menuItems = [
@@ -39,7 +43,7 @@ const bottomMenuItems = [
   { icon: Settings, label: 'Settings', id: 'settings' },
 ];
 
-const Drawer: React.FC<Props> = ({ open, onClose, onImportResume, activeItem, onNavigate, onOpenAuth }) => {
+const Drawer: React.FC<Props> = ({ open, onClose, onImportResume, activeItem, onNavigate, onOpenAuth, collapsed = false, onToggleCollapse }) => {
   const { user, isAuthenticated, signOut } = useAuth();
 
   useEffect(() => {
@@ -72,14 +76,14 @@ const Drawer: React.FC<Props> = ({ open, onClose, onImportResume, activeItem, on
   };
 
   return (
-    <aside className={`drawer ${open ? 'drawer-open' : 'drawer-closed'}`}>
+    <aside className={`drawer ${open ? 'drawer-open' : 'drawer-closed'} ${collapsed ? 'drawer-collapsed' : 'drawer-expanded'}`}>
       <div className="drawer-header">
         <div className="drawer-brand-mini">
           <span className="drawer-brand-dot" />
-          <span className="drawer-brand-name">Loveable</span>
+          {!collapsed && <span className="drawer-brand-name">Loveable</span>}
         </div>
-        <button className="btn btn-icon btn-ghost" onClick={onClose} aria-label="Close menu">
-          <X size={18} />
+        <button className="btn btn-icon btn-ghost" onClick={onToggleCollapse} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+          {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
         </button>
       </div>
 
@@ -90,9 +94,10 @@ const Drawer: React.FC<Props> = ({ open, onClose, onImportResume, activeItem, on
               key={item.id}
               className={`drawer-nav-btn ${activeItem === item.id ? 'drawer-nav-btn-active' : ''}`}
               onClick={() => handleNav(item.id)}
+              title={collapsed ? item.label : undefined}
             >
               <item.icon size={18} />
-              <span>{item.label}</span>
+              {!collapsed && <span>{item.label}</span>}
             </button>
           ))}
         </nav>
@@ -105,9 +110,10 @@ const Drawer: React.FC<Props> = ({ open, onClose, onImportResume, activeItem, on
               key={item.id}
               className={`drawer-nav-btn ${activeItem === item.id ? 'drawer-nav-btn-active' : ''}`}
               onClick={() => handleNav(item.id)}
+              title={collapsed ? item.label : undefined}
             >
               <item.icon size={18} />
-              <span>{item.label}</span>
+              {!collapsed && <span>{item.label}</span>}
             </button>
           ))}
         </nav>
@@ -129,7 +135,7 @@ const Drawer: React.FC<Props> = ({ open, onClose, onImportResume, activeItem, on
         <div className="drawer-footer">
           <button className="drawer-signin-btn" onClick={onOpenAuth}>
             <LogIn size={16} />
-            Sign In
+            {!collapsed && <span>Sign In</span>}
           </button>
         </div>
       )}

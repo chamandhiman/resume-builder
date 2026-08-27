@@ -7,14 +7,15 @@ interface Props {
   onBrowseTemplates: () => void;
   onCreateCoverLetter: () => void;
   onCreateJob: () => void;
+  onViewDownloads: () => void;
 }
 
-const QuickActions: React.FC<Props> = ({ onCreateNew, onImport, onBrowseTemplates, onCreateCoverLetter, onCreateJob }) => {
+const QuickActions: React.FC<Props> = ({ onCreateNew, onImport, onBrowseTemplates, onCreateCoverLetter, onCreateJob, onViewDownloads }) => {
   const actions = [
     { label: 'Create Resume', hint: 'Start from scratch', icon: Plus, onClick: onCreateNew },
     { label: 'Browse Templates', hint: 'Explore resume designs', icon: Layout, onClick: onBrowseTemplates },
     { label: 'Create Cover Letter', hint: 'Write a professional letter', icon: FileText, onClick: onCreateCoverLetter },
-    { label: 'My Downloads', hint: 'View and download files', icon: Download, onClick: onCreateJob },
+    { label: 'My Downloads', hint: 'View and download files', icon: Download, onClick: onViewDownloads },
   ];
 
   return (

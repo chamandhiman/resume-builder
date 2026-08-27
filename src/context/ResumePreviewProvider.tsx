@@ -54,6 +54,7 @@ const mockContextValue: Omit<ResumeContextValue, 'resume'> = {
   addItemToBlock: noopAny,
   updateItemInBlock: noopAny,
   deleteItemFromBlock: noopAny,
+  duplicateItemInBlock: noopAny,
   reorderBlockItems: noopAny,
   reorderBlocks: noop,
   createNewBlankResume: noop,

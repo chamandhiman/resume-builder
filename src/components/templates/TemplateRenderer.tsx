@@ -1,31 +1,43 @@
 import React from 'react';
 import { ResumeData } from '../../types';
-import NeonProTemplate from './NeonProTemplate';
-import ModernMinimalTemplate from './ModernMinimalTemplate';
-import ClassicCleanTemplate from './ClassicCleanTemplate';
-import ProfessionalTemplate from './ProfessionalTemplate';
-import ExecutiveEliteTemplate from './ExecutiveEliteTemplate';
-import CreativeEdgeTemplate from './CreativeEdgeTemplate';
-import TechProfessionalTemplate from './TechProfessionalTemplate';
-import ModernExecutiveTemplate from './ModernExecutiveTemplate';
+import { getFontCss } from '../../config/fonts';
+import { getTemplateById } from '../../data/templates/templateRegistry';
+import { EditorProvider } from '../../context/EditorContext';
 
 interface TemplateRendererProps {
-  templateId: string;
+  templateId?: string;
   resume: ResumeData;
 }
 
 const TemplateRenderer: React.FC<TemplateRendererProps> = ({ templateId, resume }) => {
-  switch (templateId) {
-    case 'neon-pro': return <NeonProTemplate resume={resume} />;
-    case 'modern-minimal': return <ModernMinimalTemplate resume={resume} />;
-    case 'classic-clean': return <ClassicCleanTemplate resume={resume} />;
-    case 'professional': return <ProfessionalTemplate resume={resume} />;
-    case 'executive-elite': return <ExecutiveEliteTemplate resume={resume} />;
-    case 'creative-edge': return <CreativeEdgeTemplate resume={resume} />;
-    case 'tech-professional': return <TechProfessionalTemplate resume={resume} />;
-    case 'modern-executive': return <ModernExecutiveTemplate resume={resume} />;
-    default: return <NeonProTemplate resume={resume} />;
+  const resolvedTemplateId = templateId || resume.templateId;
+  const template = getTemplateById(resolvedTemplateId ?? '');
+
+  if (!template) {
+    return (
+      <div style={{
+        minHeight: '1123px',
+        background: '#ffffff',
+        padding: '40px 28px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexDirection: 'column',
+        color: '#475569',
+        fontFamily: getFontCss('inter'),
+      }}>
+        <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 8, color: '#1e293b' }}>Template unavailable</div>
+        <div style={{ fontSize: 13, textAlign: 'center', maxWidth: 320 }}>The selected template is not currently available in the template library.</div>
+      </div>
+    );
   }
+
+  const TemplateComponent = template.component;
+  return (
+    <EditorProvider key={resolvedTemplateId}>
+      <TemplateComponent resume={resume} />
+    </EditorProvider>
+  );
 };
 
 export default TemplateRenderer;

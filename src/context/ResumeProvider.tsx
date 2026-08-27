@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { ResumeData, PersonalInfo, Experience, Education, Skill, Project, Certification, Language, ResumeBlock, CustomSection, CustomSectionItem, ResumeSection, generateId } from '../types';
 import { useResumeEditor } from '../hooks/useResumeEditor';
 import { resumeStorage } from '../services/resumeStorage';
@@ -556,6 +556,23 @@ export const ResumeProvider: React.FC<Props> = ({ children }) => {
     });
   }, [updateData]);
 
+  const duplicateItemInBlock = useCallback((blockId: string, itemIndex: number) => {
+    updateData((prev) => {
+      const currentBlocks = prev.blocks && prev.blocks.length > 0 ? prev.blocks : createEmptyBlocks();
+      const block = currentBlocks.find((b) => b.id === blockId);
+      if (!block || !Array.isArray(block.content) || itemIndex < 0 || itemIndex >= block.content.length) return prev;
+      const items = [...(block.content as unknown[])];
+      const source = items[itemIndex];
+      const clone = { ...(source as Record<string, unknown>), id: generateId('dup') };
+      items.splice(itemIndex + 1, 0, clone);
+      return {
+        ...prev,
+        blocks: updateBlockData(currentBlocks, blockId, { content: items }),
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, [updateData]);
+
   const reorderBlockItems = useCallback((blockId: string, fromIndex: number, toIndex: number) => {
     updateData((prev) => {
       const currentBlocks = prev.blocks && prev.blocks.length > 0 ? prev.blocks : createEmptyBlocks();
@@ -627,7 +644,7 @@ export const ResumeProvider: React.FC<Props> = ({ children }) => {
     resumeStorage.save(blank);
   }, [replaceData]);
 
-  const value: ResumeContextValue = {
+  const value: ResumeContextValue = useMemo(() => ({
     resume: data,
     saveStatus,
     replaceResume,
@@ -672,6 +689,7 @@ export const ResumeProvider: React.FC<Props> = ({ children }) => {
     addItemToBlock,
     updateItemInBlock,
     deleteItemFromBlock,
+    duplicateItemInBlock,
     reorderBlockItems,
     reorderBlocks,
     createNewBlankResume,
@@ -679,7 +697,7 @@ export const ResumeProvider: React.FC<Props> = ({ children }) => {
     updateSection,
     deleteSection,
     reorderSections,
-  };
+  }), [data, saveStatus, replaceResume, updatePersonalInfo, updateSummary, addExperience, updateExperience, deleteExperience, addEducation, updateEducation, deleteEducation, addSkill, updateSkill, deleteSkill, addProject, updateProject, deleteProject, addCertification, updateCertification, deleteCertification, addLanguage, updateLanguage, deleteLanguage, addCustomSection, updateCustomSection, deleteCustomSection, addCustomSectionItem, updateCustomSectionItem, deleteCustomSectionItem, setTemplateId, undo, redo, canUndo, canRedo, blocks, addBlockAfter, updateBlock, updateBlockContent, updateBlockStyle, deleteBlock, duplicateBlock, addItemToBlock, updateItemInBlock, deleteItemFromBlock, duplicateItemInBlock, reorderBlockItems, reorderBlocks, createNewBlankResume, sections, updateSection, deleteSection, reorderSections]);
 
   return (
     <ResumeContext.Provider value={value}>

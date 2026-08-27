@@ -44,6 +44,36 @@
   color: var(--resume-muted) !important;
 }
 
+.editor-only {
+  transition: none;
+}
+
+.resume-export-mode [data-item-index] {
+  background: transparent !important;
+  outline: none !important;
+}
+
+.resume-export-mode .editor-only {
+  display: none !important;
+}
+
+.resume-export-mode button,
+.resume-export-mode input,
+.resume-preview-mode button,
+.resume-preview-mode input {
+  display: none !important;
+}
+
+.resume-export-mode [contenteditable="true"] {
+  outline: none !important;
+}
+
 @media print {
   .resume-page { box-shadow: none; }
+  .editor-only { display: none !important; }
+  [contenteditable="true"] { outline: none !important; }
+  [data-item-index] {
+    background: transparent !important;
+    outline: none !important;
+  }
 }

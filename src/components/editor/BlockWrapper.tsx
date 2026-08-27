@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, Copy, Trash2, Plus } from 'lucide-react';
+import { GripVertical, Copy, Plus } from 'lucide-react';
 import { ResumeBlock } from '../../types';
 import { BlockRenderer, getBlockLabel } from './BlockRenderers';
 import { useResume } from '../../hooks/useResume';
+import { useEditor } from '../../context/EditorContext';
 
 interface BlockWrapperProps {
   block: ResumeBlock;
@@ -16,6 +17,7 @@ interface BlockWrapperProps {
 const BlockWrapper: React.FC<BlockWrapperProps> = ({ block, onInsertBefore, onInsertAfter }) => {
   const [hovered, setHovered] = useState(false);
   const { updateBlock, deleteBlock, duplicateBlock, addBlockAfter } = useResume();
+  const { selectNode } = useEditor();
 
   const {
     attributes,
@@ -44,12 +46,17 @@ const BlockWrapper: React.FC<BlockWrapperProps> = ({ block, onInsertBefore, onIn
     style.marginRight = '-8px';
   }
 
+  const handleBlockClick = () => {
+    selectNode(`block-${block.id}`, block.type, block.id);
+  };
+
   return (
     <div
       ref={setNodeRef}
       style={style}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onClick={handleBlockClick}
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
         <div
@@ -81,15 +88,6 @@ const BlockWrapper: React.FC<BlockWrapperProps> = ({ block, onInsertBefore, onIn
               style={{ background: 'transparent', border: 'none', color: '#6366F1', cursor: 'pointer', fontSize: 12, padding: '2px 4px', borderRadius: 4 }}
             >
               <Copy size={12} />
-            </button>
-            <button
-              type="button"
-              onClick={() => deleteBlock(block.id)}
-              onMouseDown={(e) => e.preventDefault()}
-              title="Delete"
-              style={{ background: 'transparent', border: 'none', color: '#EF4444', cursor: 'pointer', fontSize: 12, padding: '2px 4px', borderRadius: 4 }}
-            >
-              <Trash2 size={12} />
             </button>
           </div>
           <BlockRenderer block={block} />

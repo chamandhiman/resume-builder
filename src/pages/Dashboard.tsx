@@ -24,6 +24,7 @@ interface DashboardProps {
   onBrowseTemplates: () => void;
   onCreateCoverLetter: () => void;
   onCreateJob: () => void;
+  onViewDownloads: () => void;
   onViewAllResumes?: () => void;
   onRequireAuth?: () => void;
 }
@@ -35,16 +36,15 @@ type ResumeMeta = {
   updatedAt: string;
 };
 
-const Dashboard: React.FC<DashboardProps> = ({ onCreateNew, onImport, onEditResume, onBrowseTemplates, onCreateCoverLetter, onCreateJob, onViewAllResumes, onRequireAuth }) => {
+const Dashboard: React.FC<DashboardProps> = ({ onCreateNew, onImport, onEditResume, onBrowseTemplates, onCreateCoverLetter, onCreateJob, onViewDownloads, onViewAllResumes, onRequireAuth }) => {
   const { isAuthenticated, user } = useAuth();
   const [cloudResumes, setCloudResumes] = useState<ResumeMeta[]>([]);
   const [loading, setLoading] = useState(false);
   const [coverLetters, setCoverLetters] = useState<Array<{ id: string; title: string; updatedAt: string }>>([]);
   const [jobs, setJobs] = useState<Array<{ id: string; companyName: string; jobTitle: string; updatedAt: string }>>([]);
-  const [downloadingId, setDownloadingId] = useState<string | null>(null);
-  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [toastError, setToastError] = useState(false);
+  const [deleteCount, setDeleteCount] = useState(0);
 
   const localResume = resumeStorage.load();
   const localList = resumeStorage.getList();
@@ -118,7 +118,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onCreateNew, onImport, onEditResu
       seen.add(r.id);
       return true;
     }).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-  }, [cloudResumes, localList, localResume.templateId]);
+  }, [cloudResumes, localList, localResume.templateId, deleteCount]);
 
   const stats = useMemo(() => {
     const totalResumes = allResumes.length;
@@ -135,109 +135,95 @@ const Dashboard: React.FC<DashboardProps> = ({ onCreateNew, onImport, onEditResu
     onCreateNew();
   }, [onCreateNew, localResume]);
 
-  const loadResumeData = useCallback(async (meta: ResumeMeta): Promise<ResumeData> => {
-    if (isAuthenticated && user) {
-      const cloudData = await cloudResumeService.getCloudResume(user.uid, meta.id);
-      if (cloudData) {
-        return cloudData;
-      }
-    }
-    const localData = resumeStorage.loadById(meta.id);
-    if (localData) {
-      return localData;
-    }
-    const safeTitle = (meta.title || 'Untitled Resume').replace(/<[^>]*>/g, '').trim() || 'Untitled Resume';
-    return {
-      ...localResume,
-      id: meta.id,
-      personalInfo: { ...localResume.personalInfo, fullName: safeTitle, jobTitle: safeTitle },
-      updatedAt: meta.updatedAt,
-    };
-  }, [isAuthenticated, user, localResume]);
-
   const handleEdit = useCallback(async (id: string) => {
     const found = allResumes.find((r) => r.id === id);
     if (!found) return;
     const safeTitle = found.title.replace(/<[^>]*>/g, '').trim() || 'Untitled Resume';
     activityService.add({ type: 'resume_updated', label: 'Resume opened', description: safeTitle });
-    const data = await loadResumeData(found);
-    onEditResume(data);
-  }, [allResumes, onEditResume, loadResumeData]);
-
-  const handleDuplicate = useCallback(async (id: string) => {
-    const found = allResumes.find((r) => r.id === id);
-    if (!found || duplicatingId) return;
-    setDuplicatingId(id);
-    try {
-      const safeTitle = found.title.replace(/<[^>]*>/g, '').trim() || 'Untitled Resume';
-      const source = await loadResumeData(found);
-      const newId = generateId('resume');
-      const now = new Date().toISOString();
-      const duplicated: ResumeData = {
-        ...JSON.parse(JSON.stringify(source)),
-        id: newId,
-        personalInfo: {
-          ...source.personalInfo,
-          fullName: `${safeTitle} (Copy)`,
-          jobTitle: `${safeTitle} (Copy)`,
-        },
-        updatedAt: now,
-        createdAt: source.createdAt || now,
-      };
-      if (isAuthenticated && user) {
-        await cloudResumeService.createCloudResume(user.uid, duplicated);
-      } else {
-        resumeStorage.save(duplicated);
+    let data: ResumeData | null = null;
+    let cloudError = false;
+    if (isAuthenticated && user) {
+      try {
+        data = await cloudResumeService.getCloudResume(user.uid, id);
+      } catch {
+        cloudError = true;
       }
-      setCloudResumes((prev) => [{ id: duplicated.id, title: duplicated.personalInfo.fullName, templateId: duplicated.templateId, updatedAt: now }, ...prev]);
-      activityService.add({ type: 'resume_created', label: 'Resume duplicated', description: `${safeTitle} (Copy)` });
-      showToast('Resume copied');
-    } catch {
-      showToast('Could not duplicate resume. Please try again.', true);
-    } finally {
-      setDuplicatingId(null);
     }
-  }, [allResumes, isAuthenticated, user, loadResumeData, showToast, duplicatingId]);
+    if (!data) {
+      const localData = resumeStorage.loadById(id);
+      if (localData) {
+        data = localData;
+      } else {
+        data = {
+          ...localResume,
+          id: found.id,
+          personalInfo: { ...localResume.personalInfo, fullName: safeTitle, jobTitle: safeTitle },
+          updatedAt: found.updatedAt,
+        };
+      }
+    }
+    onEditResume(data);
+  }, [allResumes, onEditResume, localResume, isAuthenticated, user]);
 
   const handleDelete = useCallback(async (id: string) => {
     const found = allResumes.find((r) => r.id === id);
     if (!found) return;
     const safeTitle = found.title.replace(/<[^>]*>/g, '').trim() || 'Untitled Resume';
-    try {
-      if (isAuthenticated && user) {
+    let cloudError = false;
+    if (isAuthenticated && user) {
+      try {
         await cloudResumeService.deleteCloudResume(user.uid, id);
-      } else {
-        resumeStorage.delete(id);
+      } catch {
+        cloudError = true;
       }
-      setCloudResumes((prev) => prev.filter((r) => r.id !== id));
-      activityService.add({ type: 'resume_deleted', label: 'Resume deleted', description: safeTitle });
-      showToast('Resume deleted');
-    } catch {
-      showToast("Couldn't delete resume. Please try again.", true);
     }
+    resumeStorage.delete(id);
+    setCloudResumes((prev) => prev.filter((r) => r.id !== id));
+    setDeleteCount((c) => c + 1);
+    activityService.add({ type: 'resume_deleted', label: 'Resume deleted', description: safeTitle });
+    showToast(cloudError ? 'Deleted locally. Cloud sync will retry when available.' : 'Resume deleted');
   }, [allResumes, isAuthenticated, user, showToast]);
 
-  const handleDownload = useCallback(async (id: string) => {
+  const handleDuplicate = useCallback(async (id: string) => {
     const found = allResumes.find((r) => r.id === id);
-    if (!found || downloadingId) return;
-    if (!isAuthenticated) {
-      onRequireAuth?.();
+    if (!found) return;
+    const safeTitle = found.title.replace(/<[^>]*>/g, '').trim() || 'Untitled Resume';
+    let source: ResumeData | null = null;
+    let cloudError = false;
+    if (isAuthenticated && user) {
+      try {
+        source = await cloudResumeService.getCloudResume(user.uid, id);
+      } catch {
+        cloudError = true;
+      }
+    }
+    if (!source) {
+      source = resumeStorage.loadById(id);
+    }
+    if (!source) {
+      showToast('Resume data could not be loaded for duplication.', true);
       return;
     }
-    setDownloadingId(id);
-    try {
-      const data = await loadResumeData(found);
-      const safeName = (data.personalInfo.fullName || found.title || 'resume').replace(/<[^>]*>/g, '').trim() || 'resume';
-      await exportService.export('docx', data, null, safeName);
-      downloadHistoryService.add({ resumeId: found.id, resumeTitle: safeName, templateId: found.templateId, format: 'docx', documentType: 'resume' });
-      activityService.add({ type: 'resume_downloaded', label: 'Resume downloaded', description: safeName });
-      showToast('Download ready');
-    } catch {
-      showToast('Could not download resume. Please try again.', true);
-    } finally {
-      setDownloadingId(null);
+    const newId = `${source.id}-copy-${Date.now()}`;
+    const copy: ResumeData = {
+      ...source,
+      id: newId,
+      personalInfo: { ...source.personalInfo, fullName: `${safeTitle} (Copy)` },
+      updatedAt: new Date().toISOString(),
+    };
+    resumeStorage.save(copy);
+    if (isAuthenticated && user) {
+      try {
+        await cloudResumeService.createCloudResume(user.uid, copy);
+      } catch {
+        cloudError = true;
+      }
     }
-  }, [allResumes, loadResumeData, showToast, downloadingId, isAuthenticated, onRequireAuth]);
+    setCloudResumes((prev) => [{ id: copy.id, title: copy.personalInfo.fullName, templateId: copy.templateId, updatedAt: copy.updatedAt }, ...prev]);
+    setDeleteCount((c) => c + 1);
+    activityService.add({ type: 'resume_created', label: 'Resume duplicated', description: safeTitle });
+    showToast(cloudError ? 'Copied locally. Cloud sync will retry when available.' : 'Resume copied');
+  }, [allResumes, isAuthenticated, user, showToast]);
 
   const handleImport = useCallback(() => {
     activityService.add({ type: 'resume_imported', label: 'Resume imported', description: 'Imported resume file' });
@@ -258,8 +244,6 @@ const Dashboard: React.FC<DashboardProps> = ({ onCreateNew, onImport, onEditResu
             <RecentResumes
               resumes={allResumes}
               onEdit={handleEdit}
-              onDuplicate={handleDuplicate}
-              onDownload={handleDownload}
               onDelete={handleDelete}
               onCreateNew={handleCreateNew}
               onImport={handleImport}
@@ -268,7 +252,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onCreateNew, onImport, onEditResu
           )}
         </div>
         <div className="dashboard-side">
-          <QuickActions onCreateNew={handleCreateNew} onImport={handleImport} onBrowseTemplates={onBrowseTemplates} onCreateCoverLetter={onCreateCoverLetter} onCreateJob={onCreateJob} />
+          <QuickActions onCreateNew={handleCreateNew} onImport={handleImport} onBrowseTemplates={onBrowseTemplates} onCreateCoverLetter={onCreateCoverLetter} onCreateJob={onCreateJob} onViewDownloads={onViewDownloads} />
         </div>
       </div>
 

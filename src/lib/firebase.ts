@@ -22,8 +22,8 @@ export function initFirebase() {
     app = initializeApp(firebaseConfig);
     auth = getAuth(app);
     db = getFirestore(app);
-  } catch (err) {
-    console.error('Firebase initialization failed. Check your environment variables.', err);
+  } catch {
+    // Firebase initialization failed; app/auth/db remain null.
   }
 
   return { app, auth, db };

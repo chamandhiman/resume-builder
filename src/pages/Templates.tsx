@@ -8,10 +8,8 @@ import AppPageShell from '../components/layout/AppPageShell';
 import TemplateGalleryHeader from '../components/templates/TemplateGalleryHeader';
 import TemplateFilterSidebar from '../components/templates/TemplateFilterSidebar';
 import TemplateGrid from '../components/templates/TemplateGrid';
-import TemplatePreviewModal from '../components/templates/TemplatePreviewModal';
 import TemplateEmptyState from '../components/templates/TemplateEmptyState';
 import { Filter } from 'lucide-react';
-import { createResumeFromTemplate } from '../data/templates/templateStarterData';
 
 type SortOption = 'featured' | 'newest' | 'free' | 'premium' | 'az';
 type AccessFilter = 'all' | 'free' | 'premium';
@@ -24,14 +22,12 @@ interface Props {
 
 const Templates: React.FC<Props> = ({ onNavigate, initialCategoryFilter, onUseTemplate }) => {
   const { isAuthenticated, user } = useAuth();
-  const { setTemplateId, resume, createNewBlankResume } = useResume();
+  const { setTemplateId, createNewBlankResume } = useResume();
   const [search, setSearch] = useState('');
   const [accessFilter, setAccessFilter] = useState<AccessFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState(initialCategoryFilter || 'All');
   const [industryFilter, setIndustryFilter] = useState('All');
   const [sort, setSort] = useState<SortOption>('featured');
-  const [previewTemplate, setPreviewTemplate] = useState<TemplateRegistryEntry | null>(null);
-  const [premiumTarget, setPremiumTarget] = useState<TemplateRegistryEntry | null>(null);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const filtered = useMemo(() => {
@@ -64,8 +60,9 @@ const Templates: React.FC<Props> = ({ onNavigate, initialCategoryFilter, onUseTe
   }, [search, accessFilter, categoryFilter, industryFilter, sort]);
 
   const handleUseTemplate = useCallback((template: TemplateRegistryEntry) => {
+    if (templateRegistry.length === 0) return;
+
     if (template.isPremium && !templateAccessService.isTemplateUnlocked(template.id)) {
-      setPremiumTarget(template);
       return;
     }
 
@@ -78,10 +75,6 @@ const Templates: React.FC<Props> = ({ onNavigate, initialCategoryFilter, onUseTe
     activityService.add({ type: 'template_changed', label: 'Template changed', description: template.name });
     onNavigate('editor');
   }, [setTemplateId, onNavigate, onUseTemplate]);
-
-  const handlePreview = useCallback((template: TemplateRegistryEntry) => {
-    setPreviewTemplate(template);
-  }, []);
 
   const handleCreateNew = useCallback(() => {
     createNewBlankResume();
@@ -156,23 +149,12 @@ const Templates: React.FC<Props> = ({ onNavigate, initialCategoryFilter, onUseTe
             ) : (
               <TemplateGrid
                 templates={filtered}
-                onPreview={handlePreview}
                 onUse={handleUseTemplate}
-                currentTemplateId={resume?.templateId}
               />
             )}
           </div>
         </div>
       </div>
-
-      {previewTemplate && (
-        <TemplatePreviewModal
-          template={previewTemplate}
-          onClose={() => setPreviewTemplate(null)}
-          onUse={handleUseTemplate}
-          isCurrentTemplate={resume?.templateId === previewTemplate.id}
-        />
-      )}
     </AppPageShell>
   );
 };

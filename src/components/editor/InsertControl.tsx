@@ -42,7 +42,7 @@ export const INSERT_GROUPS = [
       { label: 'Education', type: 'education' as ResumeBlockType, create: () => educationBlock([{ id: '', institution: 'University Name', degree: 'Degree / Program', startDate: '2020', endDate: '2024', description: '' }]) },
       { label: 'Skills', type: 'skills' as ResumeBlockType, create: () => skillsBlock([{ id: '', name: 'React', level: 5 }, { id: '', name: 'TypeScript', level: 5 }, { id: '', name: 'JavaScript', level: 4 }, { id: '', name: 'Node.js', level: 4 }]) },
       { label: 'Projects', type: 'projects' as ResumeBlockType, create: () => projectsBlock([{ id: '', name: 'Project Name', description: 'Describe your project, technologies used, and results here.', technologies: [], url: '' }]) },
-      { label: 'Certifications', type: 'certifications' as ResumeBlockType, create: () => certificationsBlock([{ id: '', name: 'Certification Name', issuer: 'Issuing Organization', date: '2024' }]) },
+      { label: 'Certifications', type: 'certifications' as ResumeBlockType, create: () => certificationsBlock([{ id: '', name: 'Certification Name', issuer: 'Issuing Organization', date: '2024', url: '', credentialId: '' }]) },
       { label: 'Languages', type: 'languages' as ResumeBlockType, create: () => languagesBlock([{ id: '', name: 'English', proficiency: 'Fluent' }, { id: '', name: 'Spanish', proficiency: 'Intermediate' }]) },
       { label: 'Custom Section', type: 'custom-section' as ResumeBlockType, create: () => customSectionBlock('New Section', [{ id: '', content: 'Add your content here.' }]) },
     ],
@@ -92,7 +92,7 @@ const InsertControl: React.FC<InsertControlProps> = ({ afterId, onInsert, id, on
   }, [open]);
 
   return (
-    <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', margin: '2px 0' }}>
+    <div className="editor-only" style={{ position: 'relative', display: 'flex', justifyContent: 'center', margin: '2px 0' }}>
       <button
         ref={buttonRef}
         type="button"

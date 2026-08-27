@@ -1,7 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { Eye, EyeOff, Trash2, ChevronUp, ChevronDown, GripVertical } from 'lucide-react';
+import { Eye, EyeOff, ChevronUp, ChevronDown, GripVertical } from 'lucide-react';
 import EditableText from '../common/EditableText';
-import ElementControls from './ElementControls';
 
 interface ResumeSectionData {
   id: string;
@@ -82,9 +81,6 @@ const EditableSection: React.FC<Props> = ({
                 {section.visible ? <Eye size={14} /> : <EyeOff size={14} />}
               </button>
             )}
-            <button className="editable-section-action editable-section-action--delete" onClick={onDelete} onMouseDown={(e) => e.preventDefault()} title="Delete section">
-              <Trash2 size={14} />
-            </button>
           </div>
         </div>
         {!section.visible && (

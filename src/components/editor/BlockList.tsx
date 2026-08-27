@@ -1,7 +1,6 @@
 import React from 'react';
 import { ResumeBlock } from '../../types';
 import EditableBlock from './EditableBlock';
-import InsertControl from './InsertControl';
 import { useResume } from '../../hooks/useResume';
 
 interface BlockListProps {
@@ -11,25 +10,19 @@ interface BlockListProps {
 const BlockList: React.FC<BlockListProps> = ({ blocks }) => {
   const { addBlockAfter } = useResume();
 
-  const renderBlocksWithInsert = (blockList: ResumeBlock[]) => {
-    return blockList.map((block, index) => (
-      <React.Fragment key={block.id}>
-        <InsertControl
-          afterId={index === 0 ? 'start' : blockList[index - 1].id}
-          onInsert={({ block, afterId }) => {
-            addBlockAfter(afterId, block);
-          }}
-        />
-        <EditableBlock
-          block={block}
-          onInsertBefore={(type, newBlock) => {
-            addBlockAfter(blockList[index - 1]?.id || 'start', newBlock);
-          }}
-          onInsertAfter={(type, newBlock) => {
-            addBlockAfter(block.id, newBlock);
-          }}
-        />
-      </React.Fragment>
+  const renderBlocks = (blockList: ResumeBlock[]) => {
+    return blockList.map((block) => (
+      <EditableBlock
+        key={block.id}
+        block={block}
+        onInsertBefore={(type, newBlock) => {
+          const index = blockList.findIndex((candidate) => candidate.id === block.id);
+          addBlockAfter(blockList[index - 1]?.id || 'start', newBlock);
+        }}
+        onInsertAfter={(type, newBlock) => {
+          addBlockAfter(block.id, newBlock);
+        }}
+      />
     ));
   };
 
@@ -40,7 +33,7 @@ const BlockList: React.FC<BlockListProps> = ({ blocks }) => {
           <p style={{ fontSize: 13, marginBottom: 8 }}>No blocks yet</p>
         </div>
       ) : (
-        renderBlocksWithInsert(blocks)
+        renderBlocks(blocks)
       )}
     </>
   );

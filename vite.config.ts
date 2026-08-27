@@ -14,6 +14,7 @@ export default defineConfig({
     target: 'es2022',
   },
   optimizeDeps: {
+    include: ['react', 'react-dom'],
     esbuildOptions: {
       target: 'es2022',
     },

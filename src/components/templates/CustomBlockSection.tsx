@@ -144,7 +144,7 @@ const CustomBlockSection: React.FC<Props> = ({ blocks }) => {
 
       {blocks.map((block) => (
         <div key={block.id} style={{ position: 'relative', marginBottom: 4 }}>
-          <div style={{ position: 'absolute', right: 0, top: 0, display: 'flex', gap: 4, opacity: 0, transition: 'opacity 150ms' }} className="block-actions">
+          <div style={{ position: 'absolute', right: 0, top: 0, display: 'flex', gap: 4, opacity: 0, transition: 'opacity 150ms' }} className="block-actions editor-only">
             <button
               onClick={() => duplicateBlock(block.id)}
               title="Duplicate"
@@ -166,13 +166,6 @@ const CustomBlockSection: React.FC<Props> = ({ blocks }) => {
                 +
               </button>
             )}
-            <button
-              onClick={() => deleteBlock(block.id)}
-              title="Delete"
-              style={{ background: 'transparent', border: 'none', color: '#EF4444', cursor: 'pointer', fontSize: 14, lineHeight: 1 }}
-            >
-              ×
-            </button>
           </div>
           <div
             onMouseEnter={(e) => {

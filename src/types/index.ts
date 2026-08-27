@@ -10,6 +10,27 @@ export interface PersonalInfo {
   photo?: string;
 }
 
+export interface ProfileWidgetData {
+  fullName: string;
+  jobTitle: string;
+}
+
+export interface ContactWidgetData {
+  email: string;
+  phone: string;
+  location: string;
+}
+
+export interface ProfileImageWidgetData {
+  photo: string;
+}
+
+export interface SocialLinksWidgetData {
+  linkedin: string;
+  github: string;
+  website: string;
+}
+
 export interface Experience {
   id: string;
   company: string;
@@ -51,6 +72,7 @@ export interface Certification {
   issuer?: string;
   date?: string;
   url?: string;
+  credentialId?: string;
 }
 
 export interface Language {
@@ -74,6 +96,10 @@ export type ResumeBlockType =
   | 'languages'
   | 'custom-section'
   | 'personal-info'
+  | 'profile'
+  | 'contact'
+  | 'profile-image'
+  | 'social-links'
   | 'table';
 
 export interface ResumeBlock {

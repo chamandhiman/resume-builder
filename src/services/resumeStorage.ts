@@ -22,8 +22,8 @@ export const resumeStorage = {
         list.unshift(meta);
       }
       localStorage.setItem(RESUMES_LIST_KEY, JSON.stringify(list));
-    } catch (err) {
-      console.error('resumeStorage.save failed:', err);
+    } catch {
+      // ignore
     }
   },
 
@@ -35,8 +35,8 @@ export const resumeStorage = {
         const validated = validateResumeData(parsed);
         if (validated.personalInfo && validated.templateId) return validated;
       }
-    } catch (err) {
-      console.error('resumeStorage.load failed:', err);
+    } catch {
+      // ignore
     }
     return { ...defaultResumeData, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
   },
@@ -48,8 +48,9 @@ export const resumeStorage = {
       const parsed = JSON.parse(raw) as unknown;
       const validated = validateResumeData(parsed);
       if (validated.personalInfo && validated.templateId) return validated;
-    } catch (err) {
-      console.error('resumeStorage.loadById failed:', err);
+      return null;
+    } catch {
+      // ignore
     }
     return null;
   },
@@ -63,8 +64,8 @@ export const resumeStorage = {
       localStorage.removeItem(storageKeyFor(id));
       const list = this.getList().filter((r) => r.id !== id);
       localStorage.setItem(RESUMES_LIST_KEY, JSON.stringify(list));
-    } catch (err) {
-      console.error('resumeStorage.delete failed:', err);
+    } catch {
+      // ignore
     }
   },
 
