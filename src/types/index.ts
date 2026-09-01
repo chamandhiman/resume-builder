@@ -19,6 +19,9 @@ export interface ContactWidgetData {
   email: string;
   phone: string;
   location: string;
+  linkedin?: string;
+  github?: string;
+  website?: string;
 }
 
 export interface ProfileImageWidgetData {
@@ -26,9 +29,14 @@ export interface ProfileImageWidgetData {
 }
 
 export interface SocialLinksWidgetData {
-  linkedin: string;
-  github: string;
-  website: string;
+  items: SocialLinkItem[];
+}
+
+export interface SocialLinkItem {
+  id: string;
+  platform: string;
+  label: string;
+  value: string;
 }
 
 export interface Experience {
@@ -100,7 +108,8 @@ export type ResumeBlockType =
   | 'contact'
   | 'profile-image'
   | 'social-links'
-  | 'table';
+  | 'table'
+  | 'summary';
 
 export interface ResumeBlock {
   id: string;
@@ -109,6 +118,9 @@ export interface ResumeBlock {
   title?: string;
   visible?: boolean;
   style?: Record<string, string | number>;
+  layout?: {
+    column: 'left' | 'right';
+  };
 }
 
 export interface CustomSectionItem {

@@ -1,4 +1,5 @@
 import { ResumeData, ResumeBlock, Experience, Education, Skill, Project, Certification, Language, CustomSection, generateId, ProfileWidgetData, ContactWidgetData, ProfileImageWidgetData, SocialLinksWidgetData } from '../types';
+import { SOCIAL_PLATFORMS } from '../config/socialPlatforms';
 
 export type { ResumeBlock } from '../types';
 
@@ -31,6 +32,15 @@ function paragraphBlock(text: string, style?: Record<string, string | number>): 
     type: 'paragraph',
     content: text,
     style: { ...BODY_STYLE_BASE, ...style },
+  };
+}
+
+function summaryBlock(title: string, text: string, style?: Record<string, string | number>): ResumeBlock {
+  return {
+    id: generateId('blk'),
+    type: 'summary',
+    content: { title, text },
+    style: { ...HEADING_STYLE_BASE, ...BODY_STYLE_BASE, ...style },
   };
 }
 
@@ -199,15 +209,121 @@ function profileImageBlock(data: ProfileImageWidgetData): ResumeBlock {
   };
 }
 
-function socialLinksBlock(data: SocialLinksWidgetData): ResumeBlock {
+function socialLinksBlock(data?: SocialLinksWidgetData | { linkedin?: string; github?: string; website?: string }): ResumeBlock {
+  let items: { id: string; platform: string; label: string; value: string }[] = [];
+  if (data && 'items' in data && Array.isArray((data as any).items)) {
+    items = (data as SocialLinksWidgetData).items.map((item) => ({
+      id: item.id || generateId('sl'),
+      platform: item.platform || 'website',
+      label: item.label || 'Website',
+      value: item.value || '',
+    }));
+  } else if (data) {
+    const legacy = data as { linkedin?: string; github?: string; website?: string };
+    const fields: { key: string; platform: string; label: string }[] = [
+      { key: 'linkedin', platform: 'linkedin', label: 'LinkedIn' },
+      { key: 'github', platform: 'github', label: 'GitHub' },
+      { key: 'website', platform: 'website', label: 'Website' },
+    ];
+    for (const field of fields) {
+      const value = legacy[field.key as keyof typeof legacy];
+      if (typeof value === 'string' && value.trim()) {
+        items.push({ id: generateId('sl'), platform: field.platform, label: field.label, value });
+      }
+    }
+  }
+
+  if (items.length === 0) {
+    const defaults: { platform: string; label: string; value: string }[] = [
+      { platform: 'linkedin', label: 'LinkedIn', value: 'linkedin.com/in/username' },
+      { platform: 'github', label: 'GitHub', value: 'github.com/username' },
+      { platform: 'website', label: 'Website', value: 'yourwebsite.com' },
+    ];
+    items = defaults.map((item) => ({
+      id: generateId('sl'),
+      platform: item.platform,
+      label: item.label,
+      value: item.value,
+    }));
+  }
+
   return {
     id: generateId('blk'),
     type: 'social-links',
     title: 'Social Links',
-    content: data,
+    content: items,
     visible: true,
     style: {},
   };
+}
+
+function migrateSocialLinksBlock(block: ResumeBlock): ResumeBlock {
+  if (block.type !== 'social-links') return block;
+  const content = block.content as any;
+  if (!content) return block;
+  if (Array.isArray(content)) {
+    const migrated = content.map((item: any) => {
+      if (item && typeof item === 'object' && item.id && (item.platform || item.value)) {
+        return {
+          id: item.id,
+          platform: item.platform || inferPlatformFromValue(item.value) || 'website',
+          label: item.label || inferLabelFromValue(item.value) || 'Website',
+          value: item.value || '',
+        };
+      }
+      return { id: generateId('sl'), platform: 'website', label: 'Website', value: typeof item === 'string' ? item : '' };
+    });
+    return { ...block, content: migrated };
+  }
+
+  const items: { id: string; platform: string; label: string; value: string }[] = [];
+  if (content.items && Array.isArray(content.items)) {
+    for (const item of content.items) {
+      const value = typeof item === 'string' ? item : (item?.value || '');
+      const platform = (item && typeof item === 'object' && item.platform) ? item.platform : inferPlatformFromValue(value) || 'website';
+      const label = (item && typeof item === 'object' && item.label) ? item.label : inferLabelFromValue(value) || 'Website';
+      items.push({ id: item?.id || generateId('sl'), platform, label, value });
+    }
+    return { ...block, content: items };
+  }
+
+  const fields = ['linkedin', 'github', 'website'];
+  for (const key of fields) {
+    const value = content[key];
+    if (typeof value === 'string' && value.trim()) {
+      const platform = key === 'linkedin' ? 'linkedin' : key === 'github' ? 'github' : 'website';
+      const label = key === 'linkedin' ? 'LinkedIn' : key === 'github' ? 'GitHub' : 'Website';
+      items.push({ id: generateId('sl'), platform, label, value });
+    }
+  }
+
+  return { ...block, content: items };
+}
+
+function inferPlatformFromValue(value: string): string | null {
+  const lower = value.toLowerCase();
+  if (lower.includes('linkedin.com')) return 'linkedin';
+  if (lower.includes('github.com')) return 'github';
+  if (lower.includes('facebook.com')) return 'facebook';
+  if (lower.includes('instagram.com')) return 'instagram';
+  if (lower.includes('youtube.com') || lower.includes('youtu.be')) return 'youtube';
+  if (lower.includes('x.com') || lower.includes('twitter.com')) return 'twitter';
+  if (lower.includes('tiktok.com')) return 'tiktok';
+  if (lower.includes('dribbble.com')) return 'dribbble';
+  if (lower.includes('behance.net')) return 'behance';
+  if (lower.includes('discord.gg') || lower.includes('discord.com')) return 'discord';
+  if (lower.includes('t.me')) return 'telegram';
+  if (lower.includes('medium.com')) return 'medium';
+  if (lower.includes('stackoverflow.com')) return 'stackoverflow';
+  if (lower.startsWith('mailto:')) return 'email';
+  return null;
+}
+
+function inferLabelFromValue(value: string): string | null {
+  const platform = inferPlatformFromValue(value);
+  if (!platform) return null;
+  const entry = SOCIAL_PLATFORMS.find((p) => p.id === platform);
+  return entry ? entry.label : null;
 }
 
 export function migrateResumeToBlocks(resume: ResumeData): ResumeBlock[] {
@@ -227,9 +343,7 @@ export function migrateResumeToBlocks(resume: ResumeData): ResumeBlock[] {
   }
 
   if (resume.summary) {
-    blocks.push(headingBlock('Professional Summary'));
-    blocks.push(paragraphBlock(resume.summary));
-    blocks.push(dividerBlock());
+    blocks.push(summaryBlock('Professional Summary', resume.summary));
   }
 
   if (resume.experience.length) {
@@ -295,9 +409,56 @@ export function duplicateBlock(blocks: ResumeBlock[], id: string): ResumeBlock[]
   return next;
 }
 
+function migratePersonalInfoBlock(block: ResumeBlock): ResumeBlock[] {
+  if (block.type !== 'personal-info') return [block];
+  const content = block.content as any;
+  if (!content || typeof content !== 'object') return [block];
+  const photo = content.photo;
+  if (!photo) return [block];
+
+  const { photo: _photo, ...rest } = content;
+  const infoBlock: ResumeBlock = {
+    ...block,
+    content: rest,
+  };
+  const imageBlock: ResumeBlock = {
+    id: generateId('blk'),
+    type: 'profile-image',
+    title: 'Profile Image',
+    content: { photo },
+    visible: true,
+    style: {},
+  };
+
+  return [infoBlock, imageBlock];
+}
+
 export function ensureBlocks(resume: ResumeData): ResumeBlock[] {
-  if (resume.blocks?.length) return resume.blocks;
+  if (resume.blocks?.length) {
+    const migrated = resume.blocks.map((block) => migrateSocialLinksBlock(block)).flatMap((block) => migratePersonalInfoBlock(block));
+    return migrateSummaryBlocks(migrated);
+  }
   return migrateResumeToBlocks(resume);
 }
 
-export { headingBlock, paragraphBlock, bulletBlock, dividerBlock, spacerBlock, experienceBlock, educationBlock, skillsBlock, projectsBlock, certificationsBlock, languagesBlock, customSectionBlock, personalInfoBlock, profileBlock, contactBlock, profileImageBlock, socialLinksBlock, tableBlock };
+function migrateSummaryBlocks(blocks: ResumeBlock[]): ResumeBlock[] {
+  if (blocks.length < 2) return blocks;
+  const first = blocks[0];
+  const second = blocks[1];
+  const headingText = typeof first.content === 'string' ? first.content : '';
+  const isSummaryHeading = /^(professional\s+summary|summary|about\s+me|about)$/i.test(headingText.trim());
+  if (first.type === 'heading' && second.type === 'paragraph' && isSummaryHeading) {
+    const summaryText = typeof second.content === 'string' ? second.content : '';
+    const summary: ResumeBlock = {
+      id: first.id,
+      type: 'summary',
+      content: { title: headingText.trim(), text: summaryText },
+      style: { ...(first.style || {}), ...(second.style || {}) },
+    };
+    const rest = blocks.slice(2);
+    return [summary, ...rest];
+  }
+  return blocks;
+}
+
+export { headingBlock, paragraphBlock, summaryBlock, bulletBlock, dividerBlock, spacerBlock, experienceBlock, educationBlock, skillsBlock, projectsBlock, certificationsBlock, languagesBlock, customSectionBlock, personalInfoBlock, profileBlock, contactBlock, profileImageBlock, socialLinksBlock, tableBlock };

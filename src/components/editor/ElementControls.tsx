@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trash2, GripVertical, Eye, EyeOff, ChevronUp, ChevronDown } from 'lucide-react';
+import { GripVertical, Eye, EyeOff, ChevronUp, ChevronDown } from 'lucide-react';
 
 interface Props {
   onDelete?: () => void;
@@ -46,7 +46,7 @@ const ElementControls: React.FC<Props> = ({
       )}
       {onDelete && (
         <button className="element-controls-btn element-controls-delete" onClick={onDelete} title="Delete" onMouseDown={(e) => e.preventDefault()}>
-          <Trash2 size={12} />
+          ×
         </button>
       )}
     </div>

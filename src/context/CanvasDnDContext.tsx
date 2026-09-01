@@ -18,12 +18,14 @@ export interface CanvasDnDContextValue extends CanvasDnDState {
   setActiveDrag: (id: string | null) => void;
   setDragOverCanvas: (over: boolean) => void;
   clearInsertion: () => void;
-  insertWidgetAt: (widgetType: string, targetBlockId: string | null, position: InsertionPosition) => void;
+  insertWidgetAt: (widgetType: string, targetBlockId: string | null, position: InsertionPosition, column?: 'left' | 'right') => void;
 }
 
 const CanvasDnDContext = createContext<CanvasDnDContextValue | null>(null);
 
-const SIDEBAR_TYPES = new Set(['profile', 'contact', 'profile-image', 'social-links', 'skills', 'languages']);
+const inferColumnFromBlock = (block: ResumeBlock): 'left' | 'right' => {
+  return block.layout?.column || 'right';
+};
 
 const createWidgetBlock = (type: string): ResumeBlock => {
   switch (type) {
@@ -71,7 +73,7 @@ const createWidgetBlock = (type: string): ResumeBlock => {
 };
 
 export const CanvasDnDProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { resume, reorderBlocks, addBlockAfter } = useResume();
+  const { resume, reorderBlocks, addBlockAfter, updateBlock } = useResume();
   const [insertionTargetId, setInsertionTargetId] = useState<string | null>(null);
   const [insertionPosition, setInsertionPosition] = useState<InsertionPosition | null>(null);
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
@@ -100,8 +102,18 @@ export const CanvasDnDProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setInsertionPosition(null);
   }, []);
 
-  const insertWidgetAt = useCallback((widgetType: string, targetBlockId: string | null, position: InsertionPosition) => {
+  const insertWidgetAt = useCallback((widgetType: string, targetBlockId: string | null, position: InsertionPosition, column?: 'left' | 'right') => {
     const newBlock = createWidgetBlock(widgetType);
+
+    if (column) {
+      newBlock.layout = { column };
+    } else if (targetBlockId) {
+      const targetBlock = resume.blocks.find((b) => b.id === targetBlockId);
+      if (targetBlock) {
+        newBlock.layout = { column: inferColumnFromBlock(targetBlock) };
+      }
+    }
+
     if (!targetBlockId) {
       addBlockAfter('end', newBlock);
       return;
@@ -132,17 +144,20 @@ export const CanvasDnDProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (!over) return;
 
     const overId = over.id as string;
+    const activeId = active.id as string;
 
     if (overId.endsWith('-before') || overId.endsWith('-after')) {
       const isBefore = overId.endsWith('-before');
       const targetBlockId = isBefore ? overId.slice(0, -7) : overId.slice(0, -6);
       const position: InsertionPosition = isBefore ? 'before' : 'after';
 
-      if (typeof active.id === 'string' && active.id.startsWith('widget-')) {
-        const widgetType = active.id.slice(7);
-        insertWidgetAt(widgetType, targetBlockId, position);
-      } else if (typeof active.id === 'string') {
-        const sourceBlockId = active.id;
+      if (activeId.startsWith('widget-')) {
+        const widgetType = activeId.slice(7);
+        const targetBlock = resume.blocks.find((b) => b.id === targetBlockId);
+        const column = targetBlock ? inferColumnFromBlock(targetBlock) : undefined;
+        insertWidgetAt(widgetType, targetBlockId, position, column);
+      } else if (activeId !== overId) {
+        const sourceBlockId = activeId;
         if (sourceBlockId === targetBlockId) return;
 
         const oldIndex = resume.blocks.findIndex((b) => b.id === sourceBlockId);
@@ -151,27 +166,75 @@ export const CanvasDnDProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         const sourceBlock = resume.blocks[oldIndex];
         const targetBlock = resume.blocks[targetIndex];
-        if (SIDEBAR_TYPES.has(sourceBlock.type) !== SIDEBAR_TYPES.has(targetBlock.type)) {
-          return;
+        const targetColumn = inferColumnFromBlock(targetBlock);
+        const sourceColumn = inferColumnFromBlock(sourceBlock);
+
+        if (sourceColumn !== targetColumn) {
+          updateBlock(sourceBlockId, { layout: { column: targetColumn } });
         }
 
         let newIndex = isBefore ? targetIndex : targetIndex + 1;
         if (oldIndex < newIndex) newIndex -= 1;
         reorderBlocks(oldIndex, newIndex);
       }
-    } else if (over.id !== active.id) {
-      const oldIndex = resume.blocks.findIndex((b) => b.id === active.id);
-      const newIndex = resume.blocks.findIndex((b) => b.id === over.id);
-      if (oldIndex !== -1 && newIndex !== -1) {
+    } else if (overId === 'left-column' || overId === 'right-column') {
+      if (activeId.startsWith('widget-')) {
+        const widgetType = activeId.slice(7);
+        const column = overId === 'left-column' ? 'left' : 'right';
+        const columnBlocks = resume.blocks.filter((b) => inferColumnFromBlock(b) === column);
+        const lastBlock = columnBlocks[columnBlocks.length - 1];
+        insertWidgetAt(widgetType, lastBlock?.id || null, 'after', column);
+      } else {
+        const sourceBlockId = activeId;
+        const oldIndex = resume.blocks.findIndex((b) => b.id === sourceBlockId);
+        if (oldIndex === -1) return;
+
         const sourceBlock = resume.blocks[oldIndex];
-        const targetBlock = resume.blocks[newIndex];
-        if (SIDEBAR_TYPES.has(sourceBlock.type) !== SIDEBAR_TYPES.has(targetBlock.type)) {
-          return;
+        const sourceColumn = inferColumnFromBlock(sourceBlock);
+        const targetColumn = overId === 'left-column' ? 'left' : 'right';
+
+        if (sourceColumn !== targetColumn) {
+          updateBlock(sourceBlockId, { layout: { column: targetColumn } });
         }
-        reorderBlocks(oldIndex, newIndex);
+
+        const columnBlocks = resume.blocks.filter((b) => inferColumnFromBlock(b) === targetColumn);
+        const lastBlock = columnBlocks[columnBlocks.length - 1];
+        const targetBlockId = lastBlock?.id || null;
+        const targetIndex = targetBlockId ? resume.blocks.findIndex((b) => b.id === targetBlockId) : resume.blocks.length;
+        const newIndex = targetIndex >= 0 ? targetIndex + 1 : resume.blocks.length;
+
+        if (oldIndex < newIndex) {
+          reorderBlocks(oldIndex, newIndex - 1);
+        } else {
+          reorderBlocks(oldIndex, newIndex);
+        }
+      }
+    } else if (overId !== activeId) {
+      if (activeId.startsWith('widget-')) {
+        const widgetType = activeId.slice(7);
+        const targetBlock = resume.blocks.find((b) => b.id === overId);
+        if (targetBlock) {
+          const column = inferColumnFromBlock(targetBlock);
+          insertWidgetAt(widgetType, targetBlock.id, 'after', column);
+        }
+      } else {
+        const oldIndex = resume.blocks.findIndex((b) => b.id === activeId);
+        const newIndex = resume.blocks.findIndex((b) => b.id === overId);
+        if (oldIndex !== -1 && newIndex !== -1) {
+          const sourceBlock = resume.blocks[oldIndex];
+          const targetBlock = resume.blocks[newIndex];
+          const targetColumn = inferColumnFromBlock(targetBlock);
+          const sourceColumn = inferColumnFromBlock(sourceBlock);
+
+          if (sourceColumn !== targetColumn) {
+            updateBlock(activeId, { layout: { column: targetColumn } });
+          }
+
+          reorderBlocks(oldIndex, newIndex);
+        }
       }
     }
-  }, [resume.blocks, reorderBlocks, insertWidgetAt, setActiveDrag, clearInsertion]);
+  }, [resume.blocks, reorderBlocks, insertWidgetAt, setActiveDrag, clearInsertion, updateBlock]);
 
   const value = useMemo(() => ({
     insertionTargetId,

@@ -6,9 +6,9 @@ import { BlockRenderer, getBlockLabel } from './BlockRenderers';
 import { useResume } from '../../hooks/useResume';
 import { useEditor } from '../../context/EditorContext';
 import { useCanvasDnD } from '../../context/CanvasDnDContext';
-import { headingBlock, paragraphBlock, bulletBlock, dividerBlock, spacerBlock, experienceBlock, educationBlock, skillsBlock, projectsBlock, certificationsBlock, languagesBlock, customSectionBlock, personalInfoBlock } from '../../services/resumeBlocks';
+import { headingBlock, paragraphBlock, summaryBlock, bulletBlock, dividerBlock, spacerBlock, experienceBlock, educationBlock, skillsBlock, projectsBlock, certificationsBlock, languagesBlock, customSectionBlock, personalInfoBlock, profileBlock, contactBlock, profileImageBlock, socialLinksBlock } from '../../services/resumeBlocks';
 import { GripVertical } from 'lucide-react';
-import EditorToolbar from './EditorToolbar';
+import BlockControls from './BlockControls';
 import InsertionDropZone from './InsertionDropZone';
 
 interface EditableBlockProps {
@@ -21,6 +21,7 @@ interface EditableBlockProps {
 const BLOCK_TYPE_LABELS: Record<ResumeBlockType, string> = {
   'heading': 'Heading',
   'paragraph': 'Paragraph',
+  'summary': 'Summary',
   'bullet-list': 'Bullet List',
   'numbered-list': 'Numbered List',
   'divider': 'Divider',
@@ -43,6 +44,7 @@ const BLOCK_TYPE_LABELS: Record<ResumeBlockType, string> = {
 const BLOCK_INSERT_OPTIONS: { label: string; type: ResumeBlockType; create: () => any }[] = [
   { label: 'Heading', type: 'heading', create: () => headingBlock('New Heading') },
   { label: 'Paragraph', type: 'paragraph', create: () => paragraphBlock('Lorem ipsum dolor sit amet, consectetur adipiscing elit. Add your content here.') },
+  { label: 'Summary', type: 'summary', create: () => summaryBlock('About Me', 'Add your summary here.') },
   { label: 'Bullet List', type: 'bullet-list', create: () => bulletBlock('First bullet item') },
   { label: 'Numbered List', type: 'numbered-list', create: () => ({ id: '', type: 'numbered-list' as ResumeBlockType, content: ['First item', 'Second item', 'Third item'], style: {} }) },
   { label: 'Divider', type: 'divider', create: () => dividerBlock() },
@@ -55,6 +57,7 @@ const BLOCK_INSERT_OPTIONS: { label: string; type: ResumeBlockType; create: () =
   { label: 'Certifications', type: 'certifications', create: () => certificationsBlock([{ id: '', name: 'Certification Name', issuer: 'Issuing Organization', date: '2024', url: '', credentialId: '' }]) },
   { label: 'Languages', type: 'languages', create: () => languagesBlock([{ id: '', name: 'English', proficiency: 'Fluent' }, { id: '', name: 'Spanish', proficiency: 'Intermediate' }]) },
   { label: 'Custom Section', type: 'custom-section', create: () => customSectionBlock('New Section', [{ id: '', content: 'Add your content here.' }]) },
+  { label: 'Social Links', type: 'social-links', create: () => socialLinksBlock({ linkedin: 'linkedin.com/in/username', github: 'github.com/username', website: 'yourwebsite.com' }) },
 ];
 
 const getItemIndexFromNodeId = (block: ResumeBlock, nodeId: string): number | null => {
@@ -77,6 +80,7 @@ const getItemIndexFromNodeId = (block: ResumeBlock, nodeId: string): number | nu
     if (nodeId === `cert-item-${item.id}`) return i;
     if (nodeId === `lang-item-${item.id}`) return i;
     if (nodeId === `custom-item-${item.id}`) return i;
+    if (nodeId === `social-item-${item.id}`) return i;
   }
   return null;
 };
@@ -95,11 +99,12 @@ const getFieldNameFromNodeId = (nodeId: string): string | null => {
 
 const EditableBlock: React.FC<EditableBlockProps> = ({ block, onInsertBefore, onInsertAfter, isNew }) => {
   const { deleteBlock, duplicateBlock, addBlockAfter, deleteItemFromBlock, duplicateItemInBlock, addItemToBlock, updateBlock, updateItemInBlock } = useResume();
-  const { selectedNode, selectNode, clearSelection, setToolbarRect } = useEditor();
+  const { selectedNode, selectNode, clearSelection } = useEditor();
   const { activeDragId, setActiveDrag, insertionTargetId, insertionPosition, setInsertionTarget, clearInsertion } = useCanvasDnD();
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   const isNodeInThisBlock = selectedNode?.parentBlockId === block.id;
+  const isBlockSelected = selectedNode?.nodeId === `block-${block.id}` && selectedNode?.parentBlockId === block.id;
 
   const {
     setNodeRef,
@@ -115,40 +120,6 @@ const EditableBlock: React.FC<EditableBlockProps> = ({ block, onInsertBefore, on
 
   const showBefore = insertionTargetId === block.id && insertionPosition === 'before';
   const showAfter = insertionTargetId === block.id && insertionPosition === 'after';
-
-  useEffect(() => {
-    if (!selectedNode) {
-      setToolbarRect(null);
-    }
-  }, [selectedNode, setToolbarRect]);
-
-  useEffect(() => {
-    if (!selectedNode || !isNodeInThisBlock) {
-      return;
-    }
-
-    const nodeEl = document.querySelector(`[data-node-id="${selectedNode.nodeId}"]`) as HTMLElement | null;
-    if (!nodeEl) {
-      setToolbarRect(null);
-      return;
-    }
-
-    const rect = nodeEl.getBoundingClientRect();
-    const toolbarHeight = 32;
-    const gap = 6;
-    let top = rect.top - toolbarHeight - gap;
-    let left = rect.right - 200;
-    if (top < 8) top = rect.bottom + gap;
-    if (left < 8) left = 8;
-    if (left + 200 > window.innerWidth) left = window.innerWidth - 208;
-    setToolbarRect({ top, left });
-  }, [selectedNode, isNodeInThisBlock, setToolbarRect]);
-
-  useEffect(() => {
-    return () => {
-      setToolbarRect(null);
-    };
-  }, [setToolbarRect]);
 
   useEffect(() => {
     if (isNew && rootRef.current) {
@@ -233,14 +204,6 @@ const EditableBlock: React.FC<EditableBlockProps> = ({ block, onInsertBefore, on
     }
   };
 
-  const handleBlockMouseEnter = () => {
-    // No hover effect needed for toolbar
-  };
-
-  const handleBlockMouseLeave = () => {
-    // No hover effect needed for toolbar
-  };
-
   const handleBlockClick = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('button, input')) return;
     selectNode(`block-${block.id}`, block.type, block.id);
@@ -257,7 +220,7 @@ const EditableBlock: React.FC<EditableBlockProps> = ({ block, onInsertBefore, on
     zIndex: isDragging ? 1000 : 1,
     border: isDragging ? '1px solid #6366F1' : '1px solid transparent',
     borderRadius: 4,
-    background: hovered && !isDragging ? '#fafafa' : 'transparent',
+    background: isBlockSelected ? '#fafafa' : (hovered && !isDragging ? '#fafafa' : 'transparent'),
   };
 
   return (
@@ -268,41 +231,45 @@ const EditableBlock: React.FC<EditableBlockProps> = ({ block, onInsertBefore, on
           rootRef.current = node;
           setNodeRef(node);
         }}
+        data-block-id={block.id}
         style={sortableStyle}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         onClick={handleBlockClick}
       >
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, position: 'relative' }}>
-              <div
-                {...attributes}
-                {...listeners}
-                className="editor-only"
-                style={{
-                  position: 'absolute',
-                  left: -20,
-                  top: 4,
-                  display: 'flex',
-                  alignItems: 'center',
-                  cursor: 'grab',
-                  color: hovered ? '#6366F1' : 'transparent',
-                  transition: 'color 150ms',
-                  opacity: hovered ? 1 : 0,
-                }}
-              >
-                <GripVertical size={14} />
-              </div>
+          <div
+            {...attributes}
+            {...listeners}
+            className="editor-only"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              cursor: 'grab',
+              padding: '4px 2px',
+              color: '#6366F1',
+              transition: 'opacity 150ms',
+              opacity: hovered ? 1 : 0.7,
+              flexShrink: 0,
+              marginTop: 2,
+            }}
+          >
+            <GripVertical size={14} />
+          </div>
           <div style={{ flex: 1, minWidth: 0 }}>
+            {isBlockSelected ? (
+              <div style={{ marginBottom: 6 }}>
+                <BlockControls blockId={block.id} visible />
+              </div>
+            ) : null}
             <div
               style={{
                 position: 'relative',
                 zIndex: 1,
               }}
             >
-              <BlockRenderer block={block} />
+               <BlockRenderer block={block} />
             </div>
-
-            <EditorToolbar blockId={block.id} className="editor-only" />
           </div>
         </div>
 

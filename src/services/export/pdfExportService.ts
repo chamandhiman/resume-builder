@@ -11,6 +11,8 @@ import { resumeStorage } from '../../services/resumeStorage';
 const A4_WIDTH_MM = 210;
 const A4_HEIGHT_MM = 297;
 const PAGE_PADDING_MM = 10;
+const EXPORT_WIDTH_PX = 794;
+const EXPORT_SCALE = 2;
 
 function extractFontFamilies(resume: ResumeData): string[] {
   const families = new Set<string>();
@@ -36,47 +38,101 @@ function extractFontFamilies(resume: ResumeData): string[] {
 
 function removeEditorControls(exportRoot: HTMLElement) {
   const editorOnly = exportRoot.querySelectorAll('.editor-only');
-  let removed = 0;
-  editorOnly.forEach((el) => {
-    el.remove();
-    removed++;
-  });
+  editorOnly.forEach((el) => el.remove());
 
   const addButtons = exportRoot.querySelectorAll('button');
-  let addButtonCount = 0;
   addButtons.forEach((btn) => {
     const text = (btn.textContent || '').trim();
     if (text.startsWith('+ Add') || text.startsWith('Add ')) {
       btn.remove();
-      addButtonCount++;
     }
   });
 
   const checkboxes = exportRoot.querySelectorAll('input[type="checkbox"]');
-  let checkboxCount = 0;
-  checkboxes.forEach((el) => {
-    el.remove();
-    checkboxCount++;
-  });
+  checkboxes.forEach((el) => el.remove());
 
   const toolbarButtons = exportRoot.querySelectorAll('[title="Delete"], [title="Duplicate"], [title="Move"], [title="Add"]');
-  let toolbarCount = 0;
-  toolbarButtons.forEach((el) => {
-    el.remove();
-    toolbarCount++;
-  });
+  toolbarButtons.forEach((el) => el.remove());
 }
 
-async function captureCleanResume(resume: ResumeData, targetElement: HTMLElement): Promise<HTMLCanvasElement> {
+interface BlockBounds {
+  blockId: string;
+  top: number;
+  bottom: number;
+}
+
+function measureBlockBounds(resumeEl: HTMLElement): BlockBounds[] {
+  const blockElements = resumeEl.querySelectorAll('[data-block-id]');
+  const bounds: BlockBounds[] = [];
+  const elRect = resumeEl.getBoundingClientRect();
+  
+  blockElements.forEach((el) => {
+    const rect = (el as HTMLElement).getBoundingClientRect();
+    const blockId = el.getAttribute('data-block-id');
+    if (!blockId) return;
+    bounds.push({
+      blockId,
+      top: (rect.top - elRect.top) * EXPORT_SCALE,
+      bottom: (rect.bottom - elRect.top) * EXPORT_SCALE,
+    });
+  });
+  
+  return bounds;
+}
+
+function getExportPageHeightPx(): number {
+  const contentWidthMm = A4_WIDTH_MM - PAGE_PADDING_MM * 2;
+  const contentHeightMm = A4_HEIGHT_MM - PAGE_PADDING_MM * 2;
+  const canvasContentWidthPx = EXPORT_WIDTH_PX * EXPORT_SCALE;
+  return Math.round((contentHeightMm * canvasContentWidthPx) / contentWidthMm);
+}
+
+function splitCanvasIntoPages(canvas: HTMLCanvasElement, blocks: BlockBounds[]): HTMLCanvasElement[] {
+  const pageHeightPx = getExportPageHeightPx();
+  const totalHeight = canvas.height;
+  const pages: HTMLCanvasElement[] = [];
+  let currentTop = 0;
+
+  while (currentTop < totalHeight) {
+    let pageBottom = Math.min(currentTop + pageHeightPx, totalHeight);
+
+    const straddlers = blocks.filter((b) => b.top < pageBottom && b.bottom > pageBottom);
+    if (straddlers.length > 0) {
+      const maxBottom = Math.max(...straddlers.map((b) => b.bottom));
+      if (maxBottom < totalHeight) {
+        pageBottom = maxBottom;
+      }
+    }
+
+    const pageCanvas = document.createElement('canvas');
+    pageCanvas.width = canvas.width;
+    pageCanvas.height = Math.max(1, pageBottom - currentTop);
+    const ctx = pageCanvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+      ctx.drawImage(canvas, 0, currentTop, canvas.width, pageBottom - currentTop, 0, 0, canvas.width, pageBottom - currentTop);
+    }
+    pages.push(pageCanvas);
+    currentTop = pageBottom;
+  }
+
+  return pages;
+}
+
+async function captureCleanResume(resume: ResumeData): Promise<{ canvas: HTMLCanvasElement; blocks: BlockBounds[] }> {
   const { default: html2canvas } = await import('html2canvas');
 
   const container = document.createElement('div');
-  container.style.cssText = 'position:fixed;left:0;top:0;width:794px;background:#ffffff;z-index:-1;opacity:0;pointer-events:none;';
+  container.style.cssText = 'position:fixed;left:0;top:0;width:794px;padding:38px;background:#ffffff;z-index:-1;opacity:0;pointer-events:none;box-sizing:border-box;';
   container.className = 'resume-export-mode';
   document.body.appendChild(container);
 
   const style = document.createElement('style');
-  style.textContent = '.editor-only{display:none !important;}';
+  style.textContent = `
+    .editor-only{display:none !important;}
+    [data-block-id] { break-inside: avoid; page-break-inside: avoid; }
+  `;
   container.appendChild(style);
 
   const root = createRoot(container);
@@ -116,23 +172,18 @@ async function captureCleanResume(resume: ResumeData, targetElement: HTMLElement
 
     removeEditorControls(resumeEl);
 
-    const remainingEditorOnly = resumeEl.querySelectorAll('.editor-only').length;
-    const remainingAddButtons = Array.from(resumeEl.querySelectorAll('button')).filter((btn) => {
-      const text = (btn.textContent || '').trim();
-      return text.startsWith('+ Add') || text.startsWith('Add ');
-    }).length;
-    const remainingCheckboxes = resumeEl.querySelectorAll('input[type="checkbox"]').length;
+    const blockBounds = measureBlockBounds(resumeEl);
 
-    if (remainingEditorOnly > 0 || remainingAddButtons > 0 || remainingCheckboxes > 0) {
-      // Editor controls remain in export DOM; html2canvas may capture them.
-    }
-
-    return await html2canvas(resumeEl, {
-      scale: 2,
+    const canvas = await html2canvas(resumeEl, {
+      scale: EXPORT_SCALE,
       useCORS: true,
       allowTaint: true,
       backgroundColor: '#ffffff',
+      width: EXPORT_WIDTH_PX,
+      windowWidth: EXPORT_WIDTH_PX,
     });
+
+    return { canvas, blocks: blockBounds };
   } finally {
     unmount();
     try {
@@ -155,9 +206,10 @@ export async function exportPDF(resume: ResumeData, _resumeElement: HTMLElement,
 
   await document.fonts.ready;
 
-  const canvas = await captureCleanResume(resume, _resumeElement);
+  const { canvas, blocks } = await captureCleanResume(resume);
 
-  const imgData = canvas.toDataURL('image/png');
+  const pageCanvases = splitCanvasIntoPages(canvas, blocks);
+
   const pdf = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -165,21 +217,20 @@ export async function exportPDF(resume: ResumeData, _resumeElement: HTMLElement,
   });
 
   const pageWidth = A4_WIDTH_MM - PAGE_PADDING_MM * 2;
-  const pageHeight = A4_HEIGHT_MM - PAGE_PADDING_MM * 2;
+  const pageHeightMm = A4_HEIGHT_MM - PAGE_PADDING_MM * 2;
   const imgWidth = pageWidth;
-  const imgHeight = (canvas.height * pageWidth) / canvas.width;
 
-  let heightLeft = imgHeight;
-  let position = PAGE_PADDING_MM;
+  for (let i = 0; i < pageCanvases.length; i++) {
+    const pageCanvas = pageCanvases[i];
+    const pageImgData = pageCanvas.toDataURL('image/png');
+    const pageImgHeight = (pageCanvas.height * pageWidth) / canvas.width;
 
-  pdf.addImage(imgData, 'PNG', PAGE_PADDING_MM, position, imgWidth, imgHeight);
-  heightLeft -= pageHeight;
-
-  while (heightLeft >= 0) {
-    pdf.addPage();
-    position = PAGE_PADDING_MM - (imgHeight - heightLeft);
-    pdf.addImage(imgData, 'PNG', PAGE_PADDING_MM, position, imgWidth, imgHeight);
-    heightLeft -= pageHeight;
+    if (i === 0) {
+      pdf.addImage(pageImgData, 'PNG', PAGE_PADDING_MM, PAGE_PADDING_MM, imgWidth, pageImgHeight);
+    } else {
+      pdf.addPage();
+      pdf.addImage(pageImgData, 'PNG', PAGE_PADDING_MM, PAGE_PADDING_MM, imgWidth, pageImgHeight);
+    }
   }
 
   pdf.save(`${fileName}.pdf`);

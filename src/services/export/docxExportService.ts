@@ -223,6 +223,14 @@ export async function exportDOCX(resume: ResumeData, fileName: string): Promise<
         return [new Paragraph({ text: '─'.repeat(40), spacing: { before: 100, after: 100 } })];
       case 'spacer':
         return [new Paragraph({ text: '', spacing: { before: 100 } })];
+      case 'social-links': {
+        const items = Array.isArray(block.content) ? block.content : [];
+        return items.map((item: any) => {
+          const value = stripHtml(String(item.value || '')).trim();
+          if (!value) return [];
+          return [new Paragraph({ children: [new TextRun({ text: value, size: 22 })], spacing: { before: 40 } })];
+        }).flat();
+      }
       default:
         return [];
     }

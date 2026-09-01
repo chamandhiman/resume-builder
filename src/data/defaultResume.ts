@@ -1,8 +1,7 @@
 import { ResumeData, ResumeBlock, ResumeSection } from '../types';
 
 const INITIAL_BLOCKS: ResumeBlock[] = [
-  { id: 'blk-summary', type: 'heading', content: 'Professional Summary', style: { fontSize: 16, fontWeight: '700', color: '#1a1a1a', marginTop: 18, marginBottom: 6 } },
-  { id: 'blk-summary-text', type: 'paragraph', content: 'Innovative software engineer with 5+ years of experience building scalable web applications using modern technologies. Passionate about clean code, UI/UX, and solving real-world problems with elegant solutions.', style: { fontSize: 12, color: '#333', lineHeight: 1.6 } },
+  { id: 'blk-summary', type: 'summary', content: { title: 'Professional Summary', text: 'Innovative software engineer with 5+ years of experience building scalable web applications using modern technologies. Passionate about clean code, UI/UX, and solving real-world problems with elegant solutions. Proven track record in delivering high-quality software from conception to deployment.' }, style: { fontSize: 16, fontWeight: '700', color: '#1a1a1a', marginTop: 18, marginBottom: 6 } },
   { id: 'blk-div-1', type: 'divider', content: '', style: { marginTop: 10, marginBottom: 10, borderTop: '1px solid #e5e7eb' } },
   { id: 'blk-exp-heading', type: 'heading', content: 'Experience', style: { fontSize: 16, fontWeight: '700', color: '#1a1a1a', marginTop: 18, marginBottom: 6 } },
   { id: 'blk-div-2', type: 'divider', content: '', style: { marginTop: 10, marginBottom: 10, borderTop: '1px solid #e5e7eb' } },
@@ -12,6 +11,11 @@ const INITIAL_BLOCKS: ResumeBlock[] = [
   { id: 'blk-div-4', type: 'divider', content: '', style: { marginTop: 10, marginBottom: 10, borderTop: '1px solid #e5e7eb' } },
   { id: 'blk-proj-heading', type: 'heading', content: 'Projects', style: { fontSize: 16, fontWeight: '700', color: '#1a1a1a', marginTop: 18, marginBottom: 6 } },
   { id: 'blk-div-5', type: 'divider', content: '', style: { marginTop: 10, marginBottom: 10, borderTop: '1px solid #e5e7eb' } },
+  { id: 'blk-social', type: 'social-links', content: { items: [
+    { id: 'sl-1', platform: 'linkedin', label: 'LinkedIn', value: 'linkedin.com/in/username' },
+    { id: 'sl-2', platform: 'github', label: 'GitHub', value: 'github.com/username' },
+    { id: 'sl-3', platform: 'website', label: 'Website', value: 'yourwebsite.com' },
+  ] }, style: {} },
 ];
 
 const DEFAULT_SECTIONS: ResumeSection[] = [

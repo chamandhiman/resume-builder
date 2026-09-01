@@ -6166,34 +6166,79 @@ body {
 
 .editable-element-actions {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: -6px;
+  right: -6px;
   display: flex;
-  gap: 4px;
+  gap: 2px;
   z-index: 10;
 }
 
-.editable-element-delete {
-  width: 22px;
-  height: 22px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
+.editable-element-action {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font-size: 14px;
+  padding: 0;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: all 120ms ease;
+}
+
+.editable-element--active .editable-element-action,
+.editable-element--selected .editable-element-action,
+[data-selected="true"] .editable-element-action {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.editable-element-action:hover {
+  background: #6366F1;
+  color: #fff;
+}
+
+.editable-element-add {
+  color: #fff;
+}
+
+.editable-element-duplicate {
+  color: #fff;
+}
+
+.editable-element-delete {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.85);
+  color: #ef4444;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
   line-height: 1;
   padding: 0;
-  transition: all var(--transition-fast);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: all 120ms ease;
+}
+
+.editable-element--active .editable-element-delete,
+.editable-element--selected .editable-element-delete,
+[data-selected="true"] .editable-element-delete {
+  opacity: 1;
+  transform: scale(1);
 }
 
 .editable-element-delete:hover {
   background: #ef4444;
   color: #fff;
-  border-color: #ef4444;
 }
 
 .editable-section {
@@ -6615,6 +6660,10 @@ body {
 
 .premium-cta {
   display: none;
+}
+
+.block-controls-rail {
+  position: relative;
 }
 
 @media print {

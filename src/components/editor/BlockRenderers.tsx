@@ -1,9 +1,27 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ResumeBlock } from '../../types';
 import EditableText from '../common/EditableText';
 import { generateId } from '../../types';
 import { useResume } from '../../hooks/useResume';
 import { useEditor, EditorSelectedNode } from '../../context/EditorContext';
+import { Copy, Plus, Linkedin, Github, Mail, Globe, Facebook, Instagram, Youtube, Twitter, Music2, MessageCircle, Send, FileText, Code2 } from 'lucide-react';
+import { SOCIAL_PLATFORMS, getSocialPlatform } from '../../config/socialPlatforms';
+
+const SOCIAL_ICONS = {
+  Linkedin,
+  Github,
+  Mail,
+  Globe,
+  Facebook,
+  Instagram,
+  Youtube,
+  Twitter,
+  Music2,
+  MessageCircle,
+  Send,
+  FileText,
+  Code2,
+} as const;
 
 interface BlockRendererProps {
   block: ResumeBlock;
@@ -41,6 +59,32 @@ const useFocusNewItem = () => {
   return focusNewItem;
 };
 
+export const getBlockLabel = (type: string): string => {
+  const labels: Record<string, string> = {
+    'heading': 'Heading',
+    'paragraph': 'Paragraph',
+    'summary': 'Summary',
+    'bullet-list': 'Bullet List',
+    'numbered-list': 'Numbered List',
+    'divider': 'Divider',
+    'spacer': 'Spacer',
+    'experience': 'Experience',
+    'education': 'Education',
+    'skills': 'Skills',
+    'projects': 'Projects',
+    'certifications': 'Certifications',
+    'languages': 'Languages',
+    'custom-section': 'Custom Section',
+    'personal-info': 'Personal Info',
+    'profile': 'Profile',
+    'contact': 'Contact',
+    'profile-image': 'Profile Image',
+    'social-links': 'Social Links',
+    'table': 'Table',
+  };
+  return labels[type] || type;
+};
+
 const Node: React.FC<{
   nodeId: string;
   nodeType: string;
@@ -51,7 +95,13 @@ const Node: React.FC<{
   style?: React.CSSProperties;
   className?: string;
   onClick?: (e: React.MouseEvent) => void;
-}> = ({ nodeId, nodeType, parentBlockId, selectedNode, onSelect, children, style, className, onClick }) => {
+  onDelete?: () => void;
+  onDuplicate?: () => void;
+  onAdd?: () => void;
+  deleteTooltip?: string;
+  duplicateTooltip?: string;
+  addTooltip?: string;
+}> = ({ nodeId, nodeType, parentBlockId, selectedNode, onSelect, children, style, className, onClick, onDelete, onDuplicate, onAdd, deleteTooltip, duplicateTooltip, addTooltip }) => {
   const isSelected = selectedNode?.nodeId === nodeId;
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -60,16 +110,14 @@ const Node: React.FC<{
     if (contenteditable) {
       setTimeout(() => {
         contenteditable.focus();
-        const range = document.createRange();
-        range.selectNodeContents(contenteditable);
-        const sel = window.getSelection();
-        if (sel) {
-          sel.removeAllRanges();
-          sel.addRange(range);
-        }
       }, 0);
     }
   };
+
+  const isBlockLevel = ['heading', 'paragraph', 'summary', 'bullet-list', 'numbered-list', 'divider', 'spacer', 'experience', 'education', 'skills', 'projects', 'certifications', 'languages', 'custom-section', 'personal-info', 'profile', 'contact', 'profile-image', 'social-links', 'table'].includes(nodeType);
+  const isTitle = nodeType === 'block-title';
+  const showInlineControls = !isBlockLevel && !isTitle && (isSelected || selectedNode?.nodeId === nodeId) && (onDelete || onDuplicate || onAdd);
+  const tooltip = deleteTooltip || (isBlockLevel ? `Delete ${getBlockLabel(nodeType)} block` : 'Delete selected element');
 
   return (
     <div
@@ -86,17 +134,116 @@ const Node: React.FC<{
       onClick={handleClick}
     >
       {children}
+      {showInlineControls && (
+        <div className="editable-element-actions">
+          {onAdd && (
+            <button
+              className="editable-element-action editable-element-add"
+              onClick={(e) => { e.stopPropagation(); onAdd(); }}
+              onMouseDown={(e) => e.preventDefault()}
+              title={addTooltip || 'Add'}
+            >
+              <Plus size={12} />
+            </button>
+          )}
+          {onDuplicate && (
+            <button
+              className="editable-element-action editable-element-duplicate"
+              onClick={(e) => { e.stopPropagation(); onDuplicate(); }}
+              onMouseDown={(e) => e.preventDefault()}
+              title={duplicateTooltip || 'Duplicate'}
+            >
+              <Copy size={12} />
+            </button>
+          )}
+          {onDelete && (
+            <button
+              className="editable-element-delete"
+              onClick={(e) => { e.stopPropagation(); onDelete(); }}
+              onMouseDown={(e) => e.preventDefault()}
+              title={tooltip}
+            >
+              ×
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };
 
 export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
-  const { updateBlock, updateBlockContent, addItemToBlock, updateItemInBlock, deleteItemFromBlock, deleteBlock, addBlockAfter } = useResume();
+  const { updateBlock, updateBlockContent, addItemToBlock, updateItemInBlock, deleteItemFromBlock, deleteBlock, addBlockAfter, duplicateBlock, duplicateItemInBlock } = useResume();
   const { selectedNode, selectNode } = useEditor();
   const focusNewItem = useFocusNewItem();
 
   const handleFieldClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+  };
+
+  const deleteBlockHandler = () => deleteBlock(block.id);
+  const duplicateBlockHandler = () => duplicateBlock(block.id);
+  const clearTitle = () => updateBlock(block.id, { ...(block as any), title: '' });
+  const deleteItem = (index: number) => () => deleteItemFromBlock(block.id, index);
+  const duplicateItem = (index: number) => () => {
+    const items = Array.isArray(block.content) ? block.content as any[] : [];
+    if (index >= 0 && index < items.length) {
+      duplicateItemInBlock(block.id, index);
+    }
+  };
+  const duplicateListItem = (index: number) => () => {
+    const items = Array.isArray(block.content) ? [...(block.content as string[])] : [];
+    const source = items[index];
+    if (typeof source === 'string') {
+      items.splice(index + 1, 0, source);
+      updateBlockContent(block.id, items);
+    }
+  };
+  const updateItem = (index: number, patch: Record<string, unknown>) => () => updateItemInBlock(block.id, index, patch);
+  const clearField = (fieldName: string) => () => {
+    const content = { ...(block.content as Record<string, unknown>), [fieldName]: '' };
+    updateBlock(block.id, { ...(block as any), content });
+  };
+  const clearItemField = (itemIndex: number, fieldName: string) => () => {
+    const items = Array.isArray(block.content) ? block.content as any[] : [];
+    if (itemIndex >= 0 && itemIndex < items.length) {
+      updateItemInBlock(block.id, itemIndex, { ...items[itemIndex], [fieldName]: '' });
+    }
+  };
+  const addNewItem = () => {
+    const items = Array.isArray(block.content) ? block.content as any[] : [];
+    let newItem: any;
+    switch (block.type) {
+      case 'experience':
+        newItem = { id: generateId('exp'), company: 'Company Name', position: 'Job Title', location: 'City, State', startDate: '2024', endDate: 'Present', current: true, description: ['Describe your responsibilities, achievements, and impact here.'] };
+        break;
+      case 'education':
+        newItem = { id: generateId('edu'), institution: 'University Name', degree: 'Degree / Program', field: 'Field of Study', startDate: '2020', endDate: '2024', description: '' };
+        break;
+      case 'skills':
+        newItem = { id: generateId('skill'), name: 'Skill Name', level: 3 };
+        break;
+      case 'projects':
+        newItem = { id: generateId('proj'), name: 'Project Name', description: 'Describe your project, technologies used, and results here.', technologies: [], url: '' };
+        break;
+      case 'certifications':
+        newItem = { id: generateId('cert'), name: 'Certification Name', issuer: 'Issuing Organization', date: '2024', url: '', credentialId: '' };
+        break;
+      case 'languages':
+        newItem = { id: generateId('lang'), name: 'Language', proficiency: 'Fluent' };
+        break;
+      case 'custom-section':
+        newItem = { id: generateId('item'), content: 'Add your content here.' };
+        break;
+      case 'social-links':
+        newItem = { id: generateId('sl'), value: '' };
+        break;
+      default:
+        return;
+    }
+    addItemToBlock(block.id, newItem);
+    const newItems = [...items, newItem];
+    focusNewItem(block.id, newItems);
   };
 
   switch (block.type) {
@@ -126,7 +273,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
               const before = text.slice(0, splitIndex);
               const after = text.slice(splitIndex);
               updateBlockContent(block.id, before);
-              addBlockAfter(block.id, { id: '', type: 'paragraph', content: after, style: { fontSize: 12, color: '#333', lineHeight: 1.6 } });
+              addBlockAfter(block.id, { id: '', type: 'paragraph', content: after, style: { fontSize: 12, color: '#333',  } });
             }}
             onBackspaceEmpty={() => deleteBlock(block.id)}
           />
@@ -137,7 +284,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
     case 'paragraph': {
       const text = (block.content as string) || '';
       if (!text.trim()) return null;
-      const baseStyle = { fontSize: 12, color: '#333', lineHeight: 1.6, margin: '0 0 8px', outline: 'none' } as React.CSSProperties;
+      const baseStyle = { fontSize: 12, color: '#333', lineHeight: 'normal', margin: '0 0 8px', outline: 'none' } as React.CSSProperties;
       const mergedStyle = { ...baseStyle, ...(block.style || {}) };
       return (
         <Node nodeId={`block-${block.id}`} nodeType="paragraph" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
@@ -161,10 +308,57 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
               const before = text.slice(0, splitIndex);
               const after = text.slice(splitIndex);
               updateBlockContent(block.id, before);
-              addBlockAfter(block.id, { id: '', type: 'paragraph', content: after, style: { fontSize: 12, color: '#333', lineHeight: 1.6 } });
+              addBlockAfter(block.id, { id: '', type: 'paragraph', content: after, style: { fontSize: 12, color: '#333',  } });
             }}
             onBackspaceEmpty={() => deleteBlock(block.id)}
           />
+        </Node>
+      );
+    }
+
+    case 'summary': {
+      const data = (block.content as any) || {};
+      const title = data.title || 'About Me';
+      const text = data.text || '';
+      if (!text.trim()) return null;
+      const baseStyle = { fontSize: 12, color: '#333', lineHeight: 'normal', margin: '0 0 8px', outline: 'none' } as React.CSSProperties;
+      const mergedStyle = { ...baseStyle, ...(block.style || {}) };
+      return (
+        <Node nodeId={`block-${block.id}`} nodeType="summary" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+          <Node nodeId={`summary-title-${block.id}`} nodeType="summary-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <EditableText
+              value={title}
+              onChange={(v) => updateBlock(block.id, { ...(block as any), content: { ...data, title: v } })}
+              tag="h3"
+              style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 8px', outline: 'none' }}
+            />
+          </Node>
+          <Node nodeId={`summary-text-${block.id}`} nodeType="summary-text" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <EditableText
+              value={text}
+              onChange={(v) => updateBlock(block.id, { ...(block as any), content: { ...data, text: v } })}
+              tag="p"
+              multiline
+              style={mergedStyle}
+              onEnter={() => {
+                const sel = window.getSelection();
+                const el = document.activeElement as HTMLElement | null;
+                let splitIndex = text.length;
+                if (el && sel && sel.rangeCount > 0 && el.contains(sel.getRangeAt(0).startContainer)) {
+                  const range = sel.getRangeAt(0);
+                  const preRange = range.cloneRange();
+                  preRange.selectNodeContents(el);
+                  preRange.setEnd(range.startContainer, range.startOffset);
+                  splitIndex = preRange.toString().length;
+                }
+                const before = text.slice(0, splitIndex);
+                const after = text.slice(splitIndex);
+                updateBlock(block.id, { ...(block as any), content: { ...data, text: before } });
+                addBlockAfter(block.id, { id: '', type: 'paragraph', content: after, style: { fontSize: 12, color: '#333',  } });
+              }}
+              onBackspaceEmpty={() => deleteBlock(block.id)}
+            />
+          </Node>
         </Node>
       );
     }
@@ -218,23 +412,25 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
 
       return (
         <Node nodeId={`block-${block.id}`} nodeType="bullet-list" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
-          <ul style={{ paddingLeft: 20, margin: '0 0 8px', listStyle: 'disc' }}>
+          <ul style={{ paddingLeft: 14, margin: '0 0 8px', listStyle: 'disc' }}>
             {visibleItems.map((item, idx) => (
-              <li key={`${block.id}-bullet-${idx}`} data-item-index={idx} style={{ fontSize: 12, color: '#333', lineHeight: 1.6, marginBottom: 4 }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+              <li key={`${block.id}-bullet-${idx}`} data-item-index={idx} style={{ fontSize: 12, color: '#333', marginBottom: 0, paddingRight: 8 }}>
+                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                   <Node
                   nodeId={`bullet-${block.id}-${idx}`}
                   nodeType="bullet-item"
                   parentBlockId={block.id}
                   selectedNode={selectedNode}
                   onSelect={selectNode}
+                  onDelete={deleteItem(idx)}
+                  onDuplicate={duplicateListItem(idx)}
                   style={{ flex: 1 }}
                 >
                   <EditableText
                     value={item}
                     onChange={(v) => handleBulletChange(idx, v)}
                     tag="span"
-                    style={{ fontSize: 12, color: '#333', lineHeight: 1.6, flex: 1 }}
+                    style={{ fontSize: 12, color: '#333', flex: 1 }}
                     onEnter={handleBulletEnter(idx)}
                      onBackspaceEmpty={() => {
                        if (items.length <= 1) {
@@ -248,7 +444,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 </div>
               </li>
             ))}
-            <li style={{ fontSize: 12, color: '#999', listStyle: 'none', marginTop: 4 }}>
+            <li style={{ fontSize: 12, color: '#999', listStyle: 'none', marginTop: 1 }}>
               <button className="editor-only"
                 type="button"
                 onClick={() => {
@@ -316,23 +512,25 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
 
       return (
         <Node nodeId={`block-${block.id}`} nodeType="numbered-list" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
-          <ol style={{ paddingLeft: 20, margin: '0 0 8px', listStyle: 'decimal' }}>
+          <ol style={{ paddingLeft: 14, margin: '0 0 6px', listStyle: 'decimal' }}>
             {visibleItems.map((item, idx) => (
-              <li key={`${block.id}-list-${idx}`} data-item-index={idx} style={{ fontSize: 12, color: '#333', lineHeight: 1.6, marginBottom: 4 }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+              <li key={`${block.id}-list-${idx}`} data-item-index={idx} style={{ fontSize: 12, color: '#333', marginBottom: 0, paddingRight: 8 }}>
+                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                   <Node
                   nodeId={`list-item-${block.id}-${idx}`}
                   nodeType="list-item"
                   parentBlockId={block.id}
                   selectedNode={selectedNode}
                   onSelect={selectNode}
+                  onDelete={deleteItem(idx)}
+                  onDuplicate={duplicateListItem(idx)}
                   style={{ flex: 1 }}
                 >
                   <EditableText
                     value={item}
                     onChange={(v) => handleItemChange(idx, v)}
                     tag="span"
-                    style={{ fontSize: 12, color: '#333', lineHeight: 1.6, flex: 1 }}
+                    style={{ fontSize: 12, color: '#333', flex: 1 }}
                     onEnter={handleItemEnter(idx)}
                      onBackspaceEmpty={() => {
                        if (items.length <= 1) {
@@ -346,7 +544,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 </div>
               </li>
             ))}
-            <li style={{ fontSize: 12, color: '#999', listStyle: 'none', marginTop: 4 }}>
+            <li style={{ fontSize: 12, color: '#999', listStyle: 'none', marginTop: 1 }}>
               <button className="editor-only"
                 type="button"
                 onClick={() => {
@@ -391,19 +589,19 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
       return (
         <Node nodeId={`block-${block.id}`} nodeType="experience" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
-            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearTitle} onDuplicate={duplicateBlockHandler}>
               <EditableText
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 12px', outline: 'none', ...(block.style || {}) }}
+                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 8px', outline: 'none', ...(block.style || {}) }}
               />
             </Node>
             {items.map((item, idx) => (
-              <Node key={item.id || idx} nodeId={`exp-item-${item.id}`} nodeType="experience-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} style={{ marginBottom: 12, paddingLeft: 12, borderLeft: '2px solid #e5e7eb' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
+              <Node key={item.id || idx} nodeId={`exp-item-${item.id}`} nodeType="experience-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 0, paddingLeft: 0 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 0 }}>
                   <div style={{ flex: 1 }}>
-                    <Node nodeId={`exp-field-${item.id}-position`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+                     <Node nodeId={`exp-field-${item.id}-position`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'position')}>
                       <EditableText
                         value={item.position || ''}
                         onChange={(v) => updateItemInBlock(block.id, idx, { ...item, position: v })}
@@ -411,32 +609,38 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                         style={{ fontSize: 13, fontWeight: '600', color: '#111', outline: 'none' }}
                       />
                     </Node>
-                    <Node nodeId={`exp-field-${item.id}-company`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+                     <Node nodeId={`exp-field-${item.id}-company`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'company')}>
                       <EditableText
                         value={item.company || ''}
                         onChange={(v) => updateItemInBlock(block.id, idx, { ...item, company: v })}
                         tag="div"
-                        style={{ fontSize: 12, color: '#555', marginTop: 2, outline: 'none' }}
+                        style={{ fontSize: 12, color: '#555', marginTop: 1, outline: 'none' }}
                       />
                     </Node>
                     {item.location ? (
-                      <Node nodeId={`exp-field-${item.id}-location`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+                       <Node nodeId={`exp-field-${item.id}-location`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'location')}>
                         <EditableText
                           value={item.location}
                           onChange={(v) => updateItemInBlock(block.id, idx, { ...item, location: v })}
                           tag="div"
-                          style={{ fontSize: 11, color: '#888', marginTop: 2, outline: 'none' }}
+                          style={{ fontSize: 12, color: '#888', marginTop: 1, outline: 'none' }}
                         />
                       </Node>
                     ) : null}
                   </div>
-                  <Node nodeId={`exp-field-${item.id}-dates`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
-                    <span style={{ fontSize: 11, color: '#6366F1', fontWeight: '600', whiteSpace: 'nowrap', marginLeft: 8, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  {(item.startDate || item.endDate || item.current) && (
+                  <Node nodeId={`exp-field-${item.id}-dates`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={() => {
+                    const items = Array.isArray(block.content) ? block.content as any[] : [];
+                    if (idx >= 0 && idx < items.length) {
+                      updateItemInBlock(block.id, idx, { ...items[idx], startDate: '', endDate: '', current: false });
+                    }
+                  }}>
+                    <span style={{ fontSize: 12, color: '#6366F1', fontWeight: '600', whiteSpace: 'nowrap', marginLeft: 8, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                       <EditableText
                         value={item.startDate}
                         onChange={(v) => updateItemInBlock(block.id, idx, { ...item, startDate: v })}
                         tag="span"
-                        style={{ fontSize: 11, color: '#6366F1', fontWeight: '600', outline: 'none' }}
+                        style={{ fontSize: 12, color: '#6366F1', fontWeight: '600', outline: 'none' }}
                       />
                       <span style={{ color: '#6366F1' }}>–</span>
                       {item.current ? (
@@ -451,14 +655,14 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                             }
                           }}
                           tag="span"
-                          style={{ fontSize: 11, color: '#6366F1', fontWeight: '600', outline: 'none' }}
+                          style={{ fontSize: 12, color: '#6366F1', fontWeight: '600', outline: 'none' }}
                         />
                       ) : (
                         <EditableText
                           value={item.endDate || ''}
                           onChange={(v) => updateItemInBlock(block.id, idx, { ...item, endDate: v })}
                           tag="span"
-                          style={{ fontSize: 11, color: '#6366F1', fontWeight: '600', outline: 'none' }}
+                          style={{ fontSize: 12, color: '#6366F1', fontWeight: '600', outline: 'none' }}
                         />
                       )}
                       <input
@@ -471,24 +675,43 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                       />
                     </span>
                   </Node>
+                  )}
                 </div>
-                <ul style={{ paddingLeft: 16, margin: 0 }}>
-                  {(item.description || []).map((desc: string, dIdx: number) => (
-                    <Node key={dIdx} nodeId={`exp-bullet-${item.id}-${dIdx}`} nodeType="bullet-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
-                      <li style={{ fontSize: 12, color: '#333', lineHeight: 1.6, marginBottom: 2 }}>
-                        <EditableText
-                          value={desc}
-                          onChange={(v) => {
-                            const newDesc = [...(item.description || [])];
-                            newDesc[dIdx] = v;
-                            updateItemInBlock(block.id, idx, { ...item, description: newDesc });
-                          }}
-                          tag="span"
-                          style={{ fontSize: 12, color: '#333', lineHeight: 1.6, outline: 'none' }}
-                        />
-                      </li>
-                    </Node>
-                  ))}
+                <ul style={{ paddingLeft: 14, margin: 0 }}>
+                   {(item.description || []).map((desc: string, dIdx: number) => {
+                     const deleteBullet = () => {
+                       const itemIndex = items.findIndex((i: any) => i.id === item.id);
+                       if (itemIndex === -1) return;
+                       const currentItem = items[itemIndex];
+                       const newDesc = (currentItem.description || []).filter((_: any, i: number) => i !== dIdx);
+                       updateItemInBlock(block.id, itemIndex, { ...currentItem, description: newDesc });
+                 };
+                     const duplicateBullet = () => {
+                       const itemIndex = items.findIndex((i: any) => i.id === item.id);
+                       if (itemIndex === -1) return;
+                       const currentItem = items[itemIndex];
+                       const desc = [...(currentItem.description || [])];
+                       const newBullet = desc[dIdx] || '';
+                       desc.splice(dIdx + 1, 0, newBullet);
+                       updateItemInBlock(block.id, itemIndex, { ...currentItem, description: desc });
+                     };
+                      return (
+                        <Node key={dIdx} nodeId={`exp-bullet-${item.id}-${dIdx}`} nodeType="bullet-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteBullet} onDuplicate={duplicateBullet}>
+                         <li style={{ fontSize: 12, color: '#333', marginBottom: 0, paddingRight: 8 }}>
+                          <EditableText
+                            value={desc}
+                            onChange={(v) => {
+                              const newDesc = [...(item.description || [])];
+                              newDesc[dIdx] = v;
+                              updateItemInBlock(block.id, idx, { ...item, description: newDesc });
+                            }}
+                            tag="span"
+                            style={{ fontSize: 12, color: '#333', outline: 'none' }}
+                          />
+                        </li>
+                      </Node>
+                    );
+                  })}
                 </ul>
               </Node>
             ))}
@@ -501,7 +724,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 focusNewItem(block.id, newItems);
               }}
               onMouseDown={(e) => e.preventDefault()}
-              style={{ background: 'transparent', border: 'none', color: '#6366F1', cursor: 'pointer', fontSize: 12, marginTop: 8, padding: 0 }}
+              style={{ background: 'transparent', border: 'none', color: '#6366F1', cursor: 'pointer', fontSize: 12, marginTop: 6, padding: 0 }}
             >
               + Add experience
             </button>
@@ -516,60 +739,71 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
       return (
         <Node nodeId={`block-${block.id}`} nodeType="education" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
-            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearTitle} onDuplicate={duplicateBlockHandler}>
               <EditableText
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 12px', outline: 'none', ...(block.style || {}) }}
+                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 8px', outline: 'none', ...(block.style || {}) }}
               />
             </Node>
             {items.map((item, idx) => (
-              <Node key={item.id || idx} nodeId={`edu-item-${item.id}`} nodeType="education-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} style={{ marginBottom: 8, position: 'relative' }}>
-                <Node nodeId={`edu-field-${item.id}-degree`} nodeType="education-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
-                  <EditableText
-                    value={item.degree || ''}
-                    onChange={(v) => updateItemInBlock(block.id, idx, { ...item, degree: v })}
-                    tag="div"
-                    style={{ fontSize: 13, fontWeight: '600', color: '#111', outline: 'none' }}
-                  />
-                </Node>
-                <Node nodeId={`edu-field-${item.id}-institution`} nodeType="education-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
-                  <EditableText
-                    value={item.institution || ''}
-                    onChange={(v) => updateItemInBlock(block.id, idx, { ...item, institution: v })}
-                    tag="div"
-                    style={{ fontSize: 12, color: '#555', marginTop: 2, outline: 'none' }}
-                  />
-                </Node>
+              <Node key={item.id || idx} nodeId={`edu-item-${item.id}`} nodeType="education-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 0, position: 'relative' }}>
+                {item.degree ? (
+                  <Node nodeId={`edu-field-${item.id}-degree`} nodeType="education-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'degree')}>
+                    <EditableText
+                      value={item.degree}
+                      onChange={(v) => updateItemInBlock(block.id, idx, { ...item, degree: v })}
+                      tag="div"
+                      style={{ fontSize: 13, fontWeight: '600', color: '#111', outline: 'none' }}
+                    />
+                  </Node>
+                ) : null}
+                {item.institution ? (
+                  <Node nodeId={`edu-field-${item.id}-institution`} nodeType="education-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'institution')}>
+                    <EditableText
+                      value={item.institution}
+                      onChange={(v) => updateItemInBlock(block.id, idx, { ...item, institution: v })}
+                      tag="div"
+                      style={{ fontSize: 12, color: '#555', marginTop: 1, outline: 'none' }}
+                    />
+                  </Node>
+                ) : null}
                 {item.field ? (
-                  <Node nodeId={`edu-field-${item.id}-field`} nodeType="education-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+                  <Node nodeId={`edu-field-${item.id}-field`} nodeType="education-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'field')}>
                     <EditableText
                       value={item.field}
                       onChange={(v) => updateItemInBlock(block.id, idx, { ...item, field: v })}
                       tag="span"
-                      style={{ fontSize: 11, color: '#888', outline: 'none' }}
+                      style={{ fontSize: 12, color: '#888', outline: 'none' }}
                     />
                   </Node>
                 ) : null}
-                <Node nodeId={`edu-field-${item.id}-dates`} nodeType="education-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
-                  <span style={{ fontSize: 11, color: '#6366F1', fontWeight: '600', whiteSpace: 'nowrap', marginLeft: 8, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                {(item.startDate || item.endDate) && (
+                <Node nodeId={`edu-field-${item.id}-dates`} nodeType="education-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={() => {
+                  const items = Array.isArray(block.content) ? block.content as any[] : [];
+                  if (idx >= 0 && idx < items.length) {
+                    updateItemInBlock(block.id, idx, { ...items[idx], startDate: '', endDate: '' });
+                  }
+                }}>
+                  <span style={{ fontSize: 12, color: '#6366F1', fontWeight: '600', whiteSpace: 'nowrap', marginLeft: 8, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                     <EditableText
                       value={item.startDate || ''}
                       onChange={(v) => updateItemInBlock(block.id, idx, { ...item, startDate: v })}
                       tag="span"
-                      style={{ fontSize: 11, color: '#6366F1', fontWeight: '600', outline: 'none' }}
+                      style={{ fontSize: 12, color: '#6366F1', fontWeight: '600', outline: 'none' }}
                     />
                     <span style={{ color: '#6366F1' }}>–</span>
                     <EditableText
                       value={item.endDate || 'Present'}
                       onChange={(v) => updateItemInBlock(block.id, idx, { ...item, endDate: v })}
                       tag="span"
-                      style={{ fontSize: 11, color: '#6366F1', fontWeight: '600', outline: 'none' }}
+                      style={{ fontSize: 12, color: '#6366F1', fontWeight: '600', outline: 'none' }}
                     />
-                  </span>
-                </Node>
-              </Node>
+                   </span>
+                 </Node>
+                 )}
+               </Node>
             ))}
             <button className="editor-only"
               type="button"
@@ -580,7 +814,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 focusNewItem(block.id, newItems);
               }}
               onMouseDown={(e) => e.preventDefault()}
-              style={{ background: 'transparent', border: 'none', color: '#6366F1', cursor: 'pointer', fontSize: 12, marginTop: 8, padding: 0 }}
+              style={{ background: 'transparent', border: 'none', color: '#6366F1', cursor: 'pointer', fontSize: 12, marginTop: 6, padding: 0 }}
             >
               + Add education
             </button>
@@ -596,24 +830,24 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
       return (
         <Node nodeId={`block-${block.id}`} nodeType="skills" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
-            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearTitle} onDuplicate={duplicateBlockHandler}>
               <EditableText
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 12px', outline: 'none', ...(block.style || {}) }}
+                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 8px', outline: 'none', ...(block.style || {}) }}
               />
             </Node>
             {isEuropean ? (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {items.map((item, idx) => (
-                  <Node key={item.id || idx} nodeId={`skill-${item.id}`} nodeType="skill-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 999, padding: '5px 10px', background: '#e8f3fc', color: '#164d86', fontSize: 11, fontWeight: 600 }}>
-                    <EditableText value={item.name || ''} onChange={(v) => updateItemInBlock(block.id, idx, { ...item, name: v })} tag="span" style={{ color: '#164d86', fontSize: 11, fontWeight: 600, outline: 'none' }} />
+                  <Node key={item.id || idx} nodeId={`skill-${item.id}`} nodeType="skill-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 999, padding: '4px 9px', background: '#e8f3fc', color: '#164d86', fontSize: 12, fontWeight: 600 }}>
+                    <EditableText value={item.name || ''} onChange={(v) => updateItemInBlock(block.id, idx, { ...item, name: v })} tag="span" style={{ color: '#164d86', fontSize: 12, fontWeight: 600, outline: 'none' }} />
                   </Node>
                 ))}
               </div>
             ) : items.map((item, idx) => (
-              <Node key={item.id || idx} nodeId={`skill-${item.id}`} nodeType="skill-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} style={{ marginBottom: 6, position: 'relative', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Node key={item.id || idx} nodeId={`skill-${item.id}`} nodeType="skill-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 0, position: 'relative', display: 'flex', alignItems: 'center', gap: 6 }}>
                 <EditableText
                   value={item.name || ''}
                   onChange={(v) => updateItemInBlock(block.id, idx, { ...item, name: v })}
@@ -639,7 +873,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 focusNewItem(block.id, newItems);
               }}
               onMouseDown={(e) => e.preventDefault()}
-              style={{ background: 'transparent', border: 'none', color: '#6366F1', cursor: 'pointer', fontSize: 12, marginTop: 8, padding: 0 }}
+              style={{ background: 'transparent', border: 'none', color: '#6366F1', cursor: 'pointer', fontSize: 12, marginTop: 6, padding: 0 }}
             >
               + Add skill
             </button>
@@ -654,17 +888,17 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
       return (
         <Node nodeId={`block-${block.id}`} nodeType="projects" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
-            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearTitle} onDuplicate={duplicateBlockHandler}>
               <EditableText
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 12px', outline: 'none', ...(block.style || {}) }}
+                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 8px', outline: 'none', ...(block.style || {}) }}
               />
             </Node>
             {items.map((item, idx) => (
-              <Node key={item.id || idx} nodeId={`proj-item-${item.id}`} nodeType="project-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} style={{ marginBottom: 10, position: 'relative' }}>
-                <Node nodeId={`proj-field-${item.id}-name`} nodeType="project-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+              <Node key={item.id || idx} nodeId={`proj-item-${item.id}`} nodeType="project-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 0, position: 'relative' }}>
+                <Node nodeId={`proj-field-${item.id}-name`} nodeType="project-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'name')}>
                   <EditableText
                     value={item.name || ''}
                     onChange={(v) => updateItemInBlock(block.id, idx, { ...item, name: v })}
@@ -673,19 +907,19 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                   />
                 </Node>
                 {item.url ? (
-                  <Node nodeId={`proj-field-${item.id}-url`} nodeType="project-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+                  <Node nodeId={`proj-field-${item.id}-url`} nodeType="project-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'url')}>
                     <EditableText
                       value={item.url}
                       onChange={(v) => updateItemInBlock(block.id, idx, { ...item, url: v })}
                       tag="div"
-                      style={{ fontSize: 11, color: '#6366F1', marginTop: 2, outline: 'none' }}
+                      style={{ fontSize: 12, color: '#6366F1', marginTop: 1, outline: 'none' }}
                     />
                   </Node>
                 ) : null}
-                <ul style={{ paddingLeft: 16, margin: '4px 0 0' }}>
+                <ul style={{ paddingLeft: 0, margin: '3px 0 0' }}>
                   {(item.description ? [item.description] : []).map((desc: string, dIdx: number) => (
-                    <Node key={dIdx} nodeId={`proj-desc-${item.id}-${dIdx}`} nodeType="project-description" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
-                      <li style={{ fontSize: 12, color: '#333', lineHeight: 1.6, marginBottom: 2 }}>
+                    <Node key={dIdx} nodeId={`proj-desc-${item.id}-${dIdx}`} nodeType="project-description" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={() => updateItemInBlock(block.id, idx, { ...item, description: '' })}>
+                      <li style={{ fontSize: 12, color: '#333', marginBottom: 0 }}>
                         <EditableText
                           value={desc}
                           onChange={(v) => {
@@ -694,7 +928,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                             updateItemInBlock(block.id, idx, { ...item, description: newDesc[0] });
                           }}
                           tag="span"
-                          style={{ fontSize: 12, color: '#333', lineHeight: 1.6, outline: 'none' }}
+                          style={{ fontSize: 12, color: '#333', outline: 'none' }}
                         />
                       </li>
                     </Node>
@@ -711,7 +945,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 focusNewItem(block.id, newItems);
               }}
               onMouseDown={(e) => e.preventDefault()}
-              style={{ background: 'transparent', border: 'none', color: '#6366F1', cursor: 'pointer', fontSize: 12, marginTop: 8, padding: 0 }}
+              style={{ background: 'transparent', border: 'none', color: '#6366F1', cursor: 'pointer', fontSize: 12, marginTop: 6, padding: 0 }}
             >
               + Add project
             </button>
@@ -726,18 +960,18 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
       return (
         <Node nodeId={`block-${block.id}`} nodeType="certifications" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
-            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearTitle} onDuplicate={duplicateBlockHandler}>
               <EditableText
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 12px', outline: 'none' }}
+                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 8px', outline: 'none' }}
               />
             </Node>
             {items.map((item, idx) => (
-              <Node key={item.id || idx} nodeId={`cert-item-${item.id}`} nodeType="certification-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} style={{ marginBottom: 6, position: 'relative', fontSize: 12, color: '#333' }}>
+              <Node key={item.id || idx} nodeId={`cert-item-${item.id}`} nodeType="certification-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 0, position: 'relative', fontSize: 12, color: '#333' }}>
                 <div>
-                  <Node nodeId={`cert-field-${item.id}-name`} nodeType="certification-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+                  <Node nodeId={`cert-field-${item.id}-name`} nodeType="certification-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'name')}>
                     <EditableText
                       value={item.name || ''}
                       onChange={(v) => updateItemInBlock(block.id, idx, { ...item, name: v })}
@@ -747,7 +981,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                   </Node>
                   <span style={{ color: '#888' }}>
                     {' — '}
-                    <Node nodeId={`cert-field-${item.id}-issuer`} nodeType="certification-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+                    <Node nodeId={`cert-field-${item.id}-issuer`} nodeType="certification-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'issuer')}>
                       <EditableText
                         value={item.issuer || ''}
                         onChange={(v) => updateItemInBlock(block.id, idx, { ...item, issuer: v })}
@@ -756,7 +990,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                       />
                     </Node>
                     {item.date ? (
-                      <Node nodeId={`cert-field-${item.id}-date`} nodeType="certification-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+                      <Node nodeId={`cert-field-${item.id}-date`} nodeType="certification-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'date')}>
                         <EditableText
                           value={item.date}
                           onChange={(v) => updateItemInBlock(block.id, idx, { ...item, date: v })}
@@ -766,12 +1000,12 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                       </Node>
                     ) : null}
                     {item.credentialId ? (
-                      <Node nodeId={`cert-field-${item.id}-credentialId`} nodeType="certification-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+                      <Node nodeId={`cert-field-${item.id}-credentialId`} nodeType="certification-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'credentialId')}>
                         <EditableText
                           value={item.credentialId}
                           onChange={(v) => updateItemInBlock(block.id, idx, { ...item, credentialId: v })}
                           tag="span"
-                          style={{ fontSize: 11, color: '#666', outline: 'none' }}
+                          style={{ fontSize: 12, color: '#666', outline: 'none' }}
                         />
                       </Node>
                     ) : null}
@@ -788,7 +1022,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 focusNewItem(block.id, newItems);
               }}
               onMouseDown={(e) => e.preventDefault()}
-              style={{ background: 'transparent', border: 'none', color: '#6366F1', cursor: 'pointer', fontSize: 12, marginTop: 8, padding: 0 }}
+              style={{ background: 'transparent', border: 'none', color: '#6366F1', cursor: 'pointer', fontSize: 12, marginTop: 6, padding: 0 }}
             >
               + Add certification
             </button>
@@ -803,17 +1037,17 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
       return (
         <Node nodeId={`block-${block.id}`} nodeType="languages" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
-            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearTitle} onDuplicate={duplicateBlockHandler}>
               <EditableText
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 12px', outline: 'none' }}
+                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 8px', outline: 'none' }}
               />
             </Node>
             {items.map((item, idx) => (
-              <Node key={item.id || idx} nodeId={`lang-item-${item.id}`} nodeType="language-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} style={{ marginBottom: 6, position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Node nodeId={`lang-field-${item.id}-name`} nodeType="language-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+              <Node key={item.id || idx} nodeId={`lang-item-${item.id}`} nodeType="language-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 0, position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Node nodeId={`lang-field-${item.id}-name`} nodeType="language-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'name')}>
                   <EditableText
                     value={item.name || ''}
                     onChange={(v) => updateItemInBlock(block.id, idx, { ...item, name: v })}
@@ -821,12 +1055,12 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                     style={{ fontSize: 12, color: '#333', outline: 'none', ...(block.style || {}) }}
                   />
                 </Node>
-                <Node nodeId={`lang-field-${item.id}-proficiency`} nodeType="language-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+                <Node nodeId={`lang-field-${item.id}-proficiency`} nodeType="language-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'proficiency')}>
                   <EditableText
                     value={item.proficiency || ''}
                     onChange={(v) => updateItemInBlock(block.id, idx, { ...item, proficiency: v })}
                     tag="span"
-                    style={{ fontSize: 11, color: '#888', outline: 'none', ...(block.style || {}) }}
+                    style={{ fontSize: 12, color: '#888', outline: 'none', ...(block.style || {}) }}
                   />
                 </Node>
               </Node>
@@ -840,7 +1074,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 focusNewItem(block.id, newItems);
               }}
               onMouseDown={(e) => e.preventDefault()}
-              style={{ background: 'transparent', border: 'none', color: '#6366F1', cursor: 'pointer', fontSize: 12, marginTop: 8, padding: 0 }}
+              style={{ background: 'transparent', border: 'none', color: '#6366F1', cursor: 'pointer', fontSize: 12, marginTop: 6, padding: 0 }}
             >
               + Add language
             </button>
@@ -855,22 +1089,22 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
       return (
         <Node nodeId={`block-${block.id}`} nodeType="custom-section" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
-            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearTitle} onDuplicate={duplicateBlockHandler}>
               <EditableText
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 12px', outline: 'none' }}
+                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 8px', outline: 'none' }}
               />
             </Node>
             {items.map((item, idx) => (
-              <Node key={item.id || idx} nodeId={`custom-item-${item.id}`} nodeType="custom-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} style={{ marginBottom: 6, position: 'relative' }}>
+              <Node key={item.id || idx} nodeId={`custom-item-${item.id}`} nodeType="custom-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 0, position: 'relative' }}>
                 <EditableText
                   value={item.content || ''}
                   onChange={(v) => updateItemInBlock(block.id, idx, { ...item, content: v })}
                   tag="p"
                   multiline
-                  style={{ fontSize: 12, color: '#333', lineHeight: 1.6, outline: 'none' }}
+                  style={{ fontSize: 12, color: '#333', outline: 'none' }}
                 />
               </Node>
             ))}
@@ -883,7 +1117,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 focusNewItem(block.id, newItems);
               }}
               onMouseDown={(e) => e.preventDefault()}
-              style={{ background: 'transparent', border: 'none', color: '#6366F1', cursor: 'pointer', fontSize: 12, marginTop: 8, padding: 0 }}
+              style={{ background: 'transparent', border: 'none', color: '#6366F1', cursor: 'pointer', fontSize: 12, marginTop: 6, padding: 0 }}
             >
               + Add item
             </button>
@@ -898,15 +1132,15 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
       return (
         <Node nodeId={`block-${block.id}`} nodeType="profile" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
-            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearTitle} onDuplicate={duplicateBlockHandler}>
               <EditableText
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 12, fontWeight: '700', color: '#1675c1', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: 0.7, outline: 'none' }}
+                style={{ fontSize: 12, fontWeight: '700', color: '#1675c1', margin: '0 0 8px', textTransform: 'uppercase', letterSpacing: 0.7, outline: 'none' }}
               />
             </Node>
-            <Node nodeId={`profile-field-${block.id}-fullName`} nodeType="profile-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <Node nodeId={`profile-field-${block.id}-fullName`} nodeType="profile-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearField('fullName')}>
               <EditableText
                 value={data.fullName || ''}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), content: { ...data, fullName: v } })}
@@ -914,12 +1148,12 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 style={{ fontSize: 18, fontWeight: '700', color: '#263746', margin: 0, outline: 'none' }}
               />
             </Node>
-            <Node nodeId={`profile-field-${block.id}-jobTitle`} nodeType="profile-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <Node nodeId={`profile-field-${block.id}-jobTitle`} nodeType="profile-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearField('jobTitle')}>
               <EditableText
                 value={data.jobTitle || ''}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), content: { ...data, jobTitle: v } })}
                 tag="div"
-                style={{ fontSize: 11, color: '#526878', marginTop: '4px', outline: 'none' }}
+                style={{ fontSize: 12, color: '#526878', marginTop: '4px', outline: 'none' }}
               />
             </Node>
           </div>
@@ -933,19 +1167,19 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
       return (
         <Node nodeId={`block-${block.id}`} nodeType="contact" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
-            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearTitle} onDuplicate={duplicateBlockHandler}>
               <EditableText
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 12, fontWeight: '700', color: '#1675c1', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: 0.7, outline: 'none' }}
+                style={{ fontSize: 12, fontWeight: '700', color: '#1675c1', margin: '0 0 8px', textTransform: 'uppercase', letterSpacing: 0.7, outline: 'none' }}
               />
             </Node>
-            <div style={{ display: 'grid', gap: 7, fontSize: 10, color: '#526878' }}>
-              {(['phone', 'email', 'location'] as const).map((key) => data[key] ? (
-                <Node key={key} nodeId={`contact-field-${block.id}-${key}`} nodeType="contact-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <div style={{ display: 'grid', gap: 6, fontSize: 12, color: '#526878' }}>
+              {(['phone', 'email', 'location', 'linkedin', 'github', 'website'] as const).map((key) => data[key] ? (
+                <Node key={key} nodeId={`contact-field-${block.id}-${key}`} nodeType="contact-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearField(key)}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <EditableText value={data[key]} onChange={(v) => updateBlock(block.id, { ...(block as any), content: { ...data, [key]: v } })} tag="div" style={{ fontSize: 10, color: '#526878', lineHeight: 1.35, overflowWrap: 'anywhere', outline: 'none', flex: 1 }} />
+                    <EditableText value={data[key]} onChange={(v) => updateBlock(block.id, { ...(block as any), content: { ...data, [key]: v } })} tag="div" style={{ fontSize: 12, color: '#526878', overflowWrap: 'anywhere', outline: 'none', flex: 1 }} />
                   </div>
                 </Node>
               ) : null)}
@@ -961,27 +1195,27 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
       return (
         <Node nodeId={`block-${block.id}`} nodeType="profile-image" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
-            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearTitle} onDuplicate={duplicateBlockHandler}>
               <EditableText
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 12, fontWeight: '700', color: '#1675c1', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: 0.7, outline: 'none' }}
+                style={{ fontSize: 12, fontWeight: '700', color: '#1675c1', margin: '0 0 8px', textTransform: 'uppercase', letterSpacing: 0.7, outline: 'none' }}
               />
             </Node>
-            <Node nodeId={`profile-image-element-${block.id}`} nodeType="profile-image-element" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
-              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
+            <Node nodeId={`profile-image-element-${block.id}`} nodeType="profile-image-element" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearField('photo')}>
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
                 {data.photo ? (
                   <img src={data.photo} alt="" style={{ width: 86, height: 86, borderRadius: '50%', objectFit: 'cover', border: '2px solid #8db8d2' }} />
                 ) : (
-                  <div style={{ width: 86, height: 86, borderRadius: '50%', background: '#8db8d2', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, fontWeight: 700 }}>
+                  <div style={{ width: 86, height: 86, borderRadius: '50%', background: '#8db8d2', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 700 }}>
                     ?
                   </div>
                 )}
               </div>
             </Node>
-            <div className="editor-only" style={{ display: 'flex', justifyContent: 'center', gap: 6, marginBottom: 8 }}>
-              <label style={{ fontSize: 10, color: '#1675c1', cursor: 'pointer' }}>
+            <div className="editor-only" style={{ display: 'flex', justifyContent: 'center', gap: 6, marginBottom: 0 }}>
+              <label style={{ fontSize: 12, color: '#1675c1', cursor: 'pointer' }}>
                 Change photo
                 <input type="file" accept="image/*" style={{ display: 'none' }} onChange={(event) => {
                   const file = event.target.files?.[0];
@@ -991,7 +1225,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                   reader.readAsDataURL(file);
                 }} />
               </label>
-              {data.photo ? <button className="editor-only" type="button" onClick={() => updateBlock(block.id, { ...(block as any), content: { ...data, photo: '' } })} style={{ border: 0, background: 'transparent', color: '#b42318', fontSize: 10, cursor: 'pointer' }}>Remove</button> : null}
+              {data.photo ? <button className="editor-only" type="button" onClick={() => updateBlock(block.id, { ...(block as any), content: { ...data, photo: '' } })} style={{ border: 0, background: 'transparent', color: '#b42318', fontSize: 12, cursor: 'pointer' }}>Remove</button> : null}
             </div>
           </div>
         </Node>
@@ -999,27 +1233,131 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
     }
 
     case 'social-links': {
-      const data = (block.content as any) || {};
+      const items = Array.isArray(block.content) ? block.content : [];
       const title = (block as any).title || 'Social Links';
+      const [showPlatformPicker, setShowPlatformPicker] = useState(false);
+      const [pickerAbove, setPickerAbove] = useState(false);
+      const pickerRef = useRef<HTMLDivElement | null>(null);
+      const buttonRef = useRef<HTMLButtonElement | null>(null);
+
+      const handleAdd = (platformId: string) => {
+        const platform = getSocialPlatform(platformId);
+        if (!platform) return;
+        addItemToBlock(block.id, {
+          id: generateId('sl'),
+          platform: platform.id,
+          label: platform.label,
+          value: platform.defaultUrl,
+        });
+        setShowPlatformPicker(false);
+      };
+
+      const renderPlatformIcon = (platformId: string) => {
+        const platform = getSocialPlatform(platformId);
+        if (!platform) return null;
+        const IconComponent = (SOCIAL_ICONS as Record<string, React.ComponentType<{ size?: number; style?: React.CSSProperties }>>)[platform.icon];
+        if (IconComponent) {
+          return <IconComponent size={14} style={{ flexShrink: 0 }} />;
+        }
+        return null;
+      };
+
+      useEffect(() => {
+        if (showPlatformPicker && buttonRef.current) {
+          const buttonRect = buttonRef.current.getBoundingClientRect();
+          const pickerHeight = 280;
+          const spaceBelow = window.innerHeight - buttonRect.bottom;
+          setPickerAbove(spaceBelow < pickerHeight);
+        }
+      }, [showPlatformPicker]);
+
       return (
         <Node nodeId={`block-${block.id}`} nodeType="social-links" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
-          <div>
-            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+          <div style={{ position: 'relative' }}>
+            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearTitle} onDuplicate={duplicateBlockHandler}>
               <EditableText
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 12, fontWeight: '700', color: '#1675c1', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: 0.7, outline: 'none' }}
+                style={{ fontSize: 12, fontWeight: '700', color: '#1675c1', margin: '0 0 8px', textTransform: 'uppercase', letterSpacing: 0.7, outline: 'none' }}
               />
             </Node>
-            <div style={{ display: 'grid', gap: 7, fontSize: 10, color: '#526878' }}>
-              {(['linkedin', 'github', 'website'] as const).map((key) => data[key] ? (
-                <Node key={key} nodeId={`social-field-${block.id}-${key}`} nodeType="social-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <EditableText value={data[key]} onChange={(v) => updateBlock(block.id, { ...(block as any), content: { ...data, [key]: v } })} tag="div" style={{ fontSize: 10, color: '#526878', lineHeight: 1.35, overflowWrap: 'anywhere', outline: 'none', flex: 1 }} />
-                  </div>
-                </Node>
-              ) : null)}
+            <div style={{ display: 'grid', gap: 6, fontSize: 12, color: '#526878' }}>
+              {items.map((item: any, index: number) => (
+                 <Node key={item.id} nodeId={`social-item-${item.id}`} nodeType="social-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(index)} onDuplicate={duplicateItem(index)}>
+                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                     <span style={{ width: 14, height: 14, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: '#526878' }}>
+                       {renderPlatformIcon(item.platform)}
+                     </span>
+                     <EditableText
+                       value={item.value}
+                       onChange={(v) => updateItemInBlock(block.id, index, { ...item, value: v })}
+                       tag="div"
+                       style={{ fontSize: 12, color: '#526878', overflowWrap: 'anywhere', outline: 'none', flex: 1 }}
+                     />
+                   </div>
+                 </Node>
+              ))}
+            </div>
+            <div style={{ position: 'relative' }} ref={pickerRef}>
+              <button
+                ref={buttonRef}
+                type="button"
+                onClick={() => setShowPlatformPicker((prev) => !prev)}
+                style={{
+                  marginTop: 6,
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#6366F1',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  padding: '4px 0',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px',
+                }}
+              >
+                + Add social link
+              </button>
+              {showPlatformPicker && (
+                <div style={{
+                  position: 'absolute',
+                  ...(pickerAbove ? { bottom: '100%', marginBottom: 4 } : { top: '100%', marginTop: 4 }),
+                  left: 0,
+                  background: '#fff',
+                  border: '1px solid #e5e7eb',
+                  borderRadius: 6,
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                  zIndex: 20,
+                  minWidth: 180,
+                  maxHeight: 240,
+                  overflowY: 'auto',
+                }}>
+                  {SOCIAL_PLATFORMS.map((platform) => (
+                    <button
+                      key={platform.id}
+                      type="button"
+                      onClick={() => handleAdd(platform.id)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        width: '100%',
+                        padding: '6px 10px',
+                        border: 'none',
+                        background: 'transparent',
+                        cursor: 'pointer',
+                        fontSize: 12,
+                        color: '#333',
+                        textAlign: 'left',
+                      }}
+                    >
+                      {renderPlatformIcon(platform.id)}
+                      {platform.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </Node>
@@ -1034,19 +1372,19 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
         return (
           <Node nodeId={`block-${block.id}`} nodeType="personal-info" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
             <div>
-              <Node nodeId={`personal-photo-${block.id}`} nodeType="personal-photo" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
-                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
+              <Node nodeId={`personal-photo-${block.id}`} nodeType="personal-photo" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearField('photo')}>
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
                   {info.photo ? (
                     <img src={info.photo} alt="" style={{ width: 86, height: 86, borderRadius: '50%', objectFit: 'cover', border: '2px solid #8db8d2' }} />
                   ) : (
-                    <div style={{ width: 86, height: 86, borderRadius: '50%', background: '#8db8d2', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, fontWeight: 700 }}>
+                    <div style={{ width: 86, height: 86, borderRadius: '50%', background: '#8db8d2', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 700 }}>
                       {(info.fullName || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase()}
                     </div>
                   )}
                 </div>
               </Node>
-              <div className="editor-only" style={{ display: 'flex', justifyContent: 'center', gap: 6, marginBottom: 8 }}>
-                <label style={{ fontSize: 10, color: '#1675c1', cursor: 'pointer' }}>
+              <div className="editor-only" style={{ display: 'flex', justifyContent: 'center', gap: 6, marginBottom: 0 }}>
+                <label style={{ fontSize: 12, color: '#1675c1', cursor: 'pointer' }}>
                   Change photo
                   <input type="file" accept="image/*" style={{ display: 'none' }} onChange={(event) => {
                     const file = event.target.files?.[0];
@@ -1056,17 +1394,17 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                     reader.readAsDataURL(file);
                   }} />
                 </label>
-                 {info.photo ? <button className="editor-only" type="button" onClick={() => updateBlock(block.id, { ...(block as any), content: { ...info, photo: '' } })} style={{ border: 0, background: 'transparent', color: '#b42318', fontSize: 10, cursor: 'pointer' }}>Remove</button> : null}
+                 {info.photo ? <button className="editor-only" type="button" onClick={() => updateBlock(block.id, { ...(block as any), content: { ...info, photo: '' } })} style={{ border: 0, background: 'transparent', color: '#b42318', fontSize: 12, cursor: 'pointer' }}>Remove</button> : null}
               </div>
-              <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+              <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearTitle} onDuplicate={duplicateBlockHandler}>
                 <EditableText
                   value={title}
                   onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                   tag="h3"
-                  style={{ fontSize: 12, fontWeight: '700', color: '#1675c1', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: 0.7, outline: 'none' }}
+                  style={{ fontSize: 12, fontWeight: '700', color: '#1675c1', margin: '0 0 8px', textTransform: 'uppercase', letterSpacing: 0.7, outline: 'none' }}
                 />
               </Node>
-              <Node nodeId={`personal-field-${block.id}-fullName`} nodeType="personal-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+              <Node nodeId={`personal-field-${block.id}-fullName`} nodeType="personal-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearField('fullName')}>
                 <EditableText
                   value={info.fullName || ''}
                   onChange={(v) => updateBlock(block.id, { ...(block as any), content: { ...info, fullName: v } })}
@@ -1074,19 +1412,19 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                   style={{ fontSize: 18, fontWeight: '700', color: '#263746', margin: 0, outline: 'none' }}
                 />
               </Node>
-              <Node nodeId={`personal-field-${block.id}-jobTitle`} nodeType="personal-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+              <Node nodeId={`personal-field-${block.id}-jobTitle`} nodeType="personal-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearField('jobTitle')}>
                 <EditableText
                   value={info.jobTitle || ''}
                   onChange={(v) => updateBlock(block.id, { ...(block as any), content: { ...info, jobTitle: v } })}
                   tag="div"
-                  style={{ fontSize: 11, color: '#526878', marginTop: '4px', outline: 'none' }}
+                  style={{ fontSize: 12, color: '#526878', marginTop: '4px', outline: 'none' }}
                 />
               </Node>
-              <div style={{ display: 'grid', gap: 7, marginTop: 16, fontSize: 10, color: '#526878' }}>
+              <div style={{ display: 'grid', gap: 6, marginTop: 10, fontSize: 12, color: '#526878' }}>
                 {(['phone', 'email', 'linkedin', 'github', 'location'] as const).map((key) => info[key] ? (
-                  <Node key={key} nodeId={`personal-field-${block.id}-${key}`} nodeType="personal-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+                  <Node key={key} nodeId={`personal-field-${block.id}-${key}`} nodeType="personal-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearField(key)}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <EditableText value={info[key]} onChange={(v) => updateBlock(block.id, { ...(block as any), content: { ...info, [key]: v } })} tag="div" style={{ fontSize: 10, color: '#526878', lineHeight: 1.35, overflowWrap: 'anywhere', outline: 'none', flex: 1 }} />
+                      <EditableText value={info[key]} onChange={(v) => updateBlock(block.id, { ...(block as any), content: { ...info, [key]: v } })} tag="div" style={{ fontSize: 12, color: '#526878', overflowWrap: 'anywhere', outline: 'none', flex: 1 }} />
                     </div>
                   </Node>
                 ) : null)}
@@ -1096,18 +1434,18 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
         );
        }
        return (
-        <Node nodeId={`block-${block.id}`} nodeType="personal-info" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+          <Node nodeId={`block-${block.id}`} nodeType="personal-info" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
-            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <Node nodeId={`block-title-${block.id}`} nodeType="block-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearTitle} onDuplicate={duplicateBlockHandler}>
               <EditableText
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h2"
-                style={{ fontSize: 18, fontWeight: '700', color: '#1a1a1a', margin: '0 0 12px', outline: 'none' }}
+                style={{ fontSize: 18, fontWeight: '700', color: '#1a1a1a', margin: '0 0 8px', outline: 'none' }}
               />
             </Node>
             {Object.entries(info).map(([key, value]: [string, any]) => (
-              <Node key={key} nodeId={`personal-field-${block.id}-${key}`} nodeType="personal-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} style={{ marginBottom: 6 }}>
+              <Node key={key} nodeId={`personal-field-${block.id}-${key}`} nodeType="personal-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearField(key)} style={{ marginBottom: 0 }}>
                 <EditableText
                   value={value || ''}
                   onChange={(v) => updateBlock(block.id, { ...(block as any), content: { ...info, [key]: v } })}
@@ -1174,14 +1512,14 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
         const borderStyle = showBorders ? `${borderWidth}px solid ${borderColor}` : 'none';
 
         return (
-          <Node nodeId={`block-${block.id}`} nodeType="table" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+           <Node nodeId={`block-${block.id}`} nodeType="table" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
             <div style={{ margin: '0 0 8px' }}>
-              <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <button className="editor-only" type="button" onMouseDown={(e) => e.preventDefault()} onClick={addRow} style={{ fontSize: 11, padding: '2px 8px', cursor: 'pointer' }}>+ Row</button>
-                <button className="editor-only" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => deleteRow(rows.length - 1)} style={{ fontSize: 11, padding: '2px 8px', cursor: 'pointer' }}>- Row</button>
-                <button className="editor-only" type="button" onMouseDown={(e) => e.preventDefault()} onClick={addColumn} style={{ fontSize: 11, padding: '2px 8px', cursor: 'pointer' }}>+ Column</button>
-                <button className="editor-only" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => deleteColumn(rows[0]?.cells.length - 1 || 0)} style={{ fontSize: 11, padding: '2px 8px', cursor: 'pointer' }}>- Column</button>
-                <button className="editor-only" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => updateBlock(block.id, { content: { ...tableData, showBorders: !showBorders } })} style={{ fontSize: 11, padding: '2px 8px', cursor: 'pointer' }}>
+              <div style={{ display: 'flex', gap: 6, marginBottom: 0, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button className="editor-only" type="button" onMouseDown={(e) => e.preventDefault()} onClick={addRow} style={{ fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}>+ Row</button>
+                <button className="editor-only" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => deleteRow(rows.length - 1)} style={{ fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}>- Row</button>
+                <button className="editor-only" type="button" onMouseDown={(e) => e.preventDefault()} onClick={addColumn} style={{ fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}>+ Column</button>
+                <button className="editor-only" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => deleteColumn(rows[0]?.cells.length - 1 || 0)} style={{ fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}>- Column</button>
+                <button className="editor-only" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => updateBlock(block.id, { content: { ...tableData, showBorders: !showBorders } })} style={{ fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}>
                   {showBorders ? 'Hide Borders' : 'Show Borders'}
                 </button>
               </div>
@@ -1219,25 +1557,4 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
       }
      return <div style={{ fontSize: 12, color: '#999', padding: 8 }}>Unsupported block type: {(block as any).type}</div>;
   }
-};
-
-export const getBlockLabel = (type: string): string => {
-  const labels: Record<string, string> = {
-    'heading': 'Heading',
-    'paragraph': 'Paragraph',
-    'bullet-list': 'Bullet List',
-    'numbered-list': 'Numbered List',
-    'divider': 'Divider',
-    'spacer': 'Spacer',
-    'experience': 'Experience',
-    'education': 'Education',
-    'skills': 'Skills',
-    'projects': 'Projects',
-    'certifications': 'Certifications',
-    'languages': 'Languages',
-    'custom-section': 'Custom Section',
-    'personal-info': 'Personal Info',
-    'table': 'Table',
-  };
-  return labels[type] || type;
 };

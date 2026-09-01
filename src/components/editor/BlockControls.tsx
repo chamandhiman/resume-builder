@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { GripVertical, Copy, Trash2, Plus, Image as ImageIcon } from 'lucide-react';
+import { GripVertical, Copy, Trash2, Plus } from 'lucide-react';
 import { useResume } from '../../hooks/useResume';
-import { useEditor, EditorSelectedNode } from '../../context/EditorContext';
+import { useEditor } from '../../context/EditorContext';
 import { ResumeBlockType, generateId } from '../../types';
 import { headingBlock, paragraphBlock, bulletBlock, dividerBlock, spacerBlock, experienceBlock, educationBlock, skillsBlock, projectsBlock, certificationsBlock, languagesBlock, customSectionBlock, personalInfoBlock } from '../../services/resumeBlocks';
 import { INSERT_GROUPS } from './InsertControl';
@@ -21,7 +21,7 @@ const getItemIndexFromNodeId = (blockId: string, nodeId: string): number | null 
 
 const getItemIdFromNodeId = (nodeId: string): string | null => {
   const prefixes = [
-    'exp-item-', 'edu-item-', 'skill-', 'proj-item-', 'cert-item-', 'lang-item-', 'custom-item-',
+    'exp-item-', 'edu-item-', 'skill-', 'proj-item-', 'cert-item-', 'lang-item-', 'custom-item-', 'social-item-',
     'exp-field-', 'edu-field-', 'proj-field-', 'cert-field-', 'lang-field-',
   ];
   for (const prefix of prefixes) {
@@ -44,47 +44,83 @@ const getFieldNameFromNodeId = (nodeId: string): string | null => {
   return null;
 };
 
-interface EditorToolbarProps {
+interface BlockControlsProps {
   blockId: string;
-  className?: string;
+  visible?: boolean;
 }
 
-const EditorToolbar: React.FC<EditorToolbarProps> = ({ blockId, className }) => {
+const BlockControls: React.FC<BlockControlsProps> = ({ blockId, visible = false }) => {
   const [showAddMenu, setShowAddMenu] = useState(false);
-  const { selectedNode, selectNode, clearSelection, toolbarRect, setToolbarRect } = useEditor();
+  const { selectedNode, selectNode, clearSelection } = useEditor();
   const { deleteBlock, duplicateBlock, addBlockAfter, deleteItemFromBlock, duplicateItemInBlock, addItemToBlock, updateBlock, updateItemInBlock, updateBlockContent, blocks } = useResume();
   const addMenuRef = useRef<HTMLDivElement | null>(null);
+  const addButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+
+  useEffect(() => {
+    if (!showAddMenu) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (addMenuRef.current && !addMenuRef.current.contains(event.target as Node) && addButtonRef.current && !addButtonRef.current.contains(event.target as Node)) {
+        setShowAddMenu(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowAddMenu(false);
+      }
+    };
+
+    if (addButtonRef.current) {
+      const rect = addButtonRef.current.getBoundingClientRect();
+      setMenuPosition({
+        top: rect.bottom + 4,
+        left: rect.left,
+      });
+    }
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [showAddMenu]);
 
   const node = selectedNode;
-  if (!node || !toolbarRect || node.parentBlockId !== blockId) return null;
+  const isBlockSelected = !!node && node.parentBlockId === blockId && node.nodeId === `block-${blockId}`;
+  if (!visible && !isBlockSelected) return null;
 
-  const block = blocks.find((b) => b.id === node.parentBlockId);
+  const resolvedBlockId = node?.parentBlockId || blockId;
+  const block = blocks.find((b) => b.id === resolvedBlockId);
   if (!block) return null;
 
-  const BLOCK_LEVEL_TYPES = new Set(['heading', 'paragraph', 'bullet-list', 'numbered-list', 'divider', 'spacer', 'experience', 'education', 'skills', 'projects', 'certifications', 'languages', 'custom-section', 'personal-info', 'profile', 'contact', 'profile-image', 'social-links', 'table']);
-  const isBlockLevel = BLOCK_LEVEL_TYPES.has(node.nodeType);
-  const isTitle = node.nodeType === 'block-title';
-  const isItem = ['experience-item', 'education-item', 'skill-item', 'project-item', 'certification-item', 'language-item', 'custom-item', 'bullet-item', 'list-item'].includes(node.nodeType);
-  const isField = ['personal-field', 'profile-field', 'contact-field', 'social-field'].some((prefix) => node.nodeType === prefix || node.nodeType.endsWith('-field'));
-  const isPhoto = ['personal-photo', 'profile-image-element'].includes(node.nodeType);
+  const currentNodeType = node?.nodeType;
+  const isBlockLevel = currentNodeType ? ['heading', 'paragraph', 'bullet-list', 'numbered-list', 'divider', 'spacer', 'experience', 'education', 'skills', 'projects', 'certifications', 'languages', 'custom-section', 'personal-info', 'profile', 'contact', 'profile-image', 'social-links', 'table'].includes(currentNodeType) : false;
+  const isTitle = currentNodeType === 'block-title';
+  const isItem = currentNodeType ? ['experience-item', 'education-item', 'skill-item', 'project-item', 'certification-item', 'language-item', 'custom-item', 'bullet-item', 'list-item', 'social-item'].includes(currentNodeType) : false;
+  const isField = currentNodeType ? ['personal-field', 'profile-field', 'contact-field', 'social-field'].some((prefix) => currentNodeType === prefix || currentNodeType.endsWith('-field')) : false;
+  const isPhoto = currentNodeType ? ['personal-photo', 'profile-image-element'].includes(currentNodeType) : false;
   const showAdd = isBlockLevel || isTitle || isItem;
 
   const handleDuplicate = () => {
     if (!node) return;
     if (isBlockLevel || isTitle) {
-      duplicateBlock(block.id);
+      duplicateBlock(resolvedBlockId);
     } else if (isItem) {
       const itemId = getItemIdFromNodeId(node.nodeId);
       if (!itemId) return;
       const items = Array.isArray(block.content) ? block.content as any[] : [];
       const idx = items.findIndex((i) => i && i.id === itemId);
       if (idx !== -1) {
-        duplicateItemInBlock(block.id, idx);
+        duplicateItemInBlock(resolvedBlockId, idx);
       }
     } else if (isPhoto) {
       const isProfileImage = node.nodeType === 'profile-image-element';
       if (isProfileImage || node.nodeType === 'personal-photo') {
-        duplicateBlock(block.id);
+        duplicateBlock(resolvedBlockId);
       }
     }
     clearSelection();
@@ -93,16 +129,16 @@ const EditorToolbar: React.FC<EditorToolbarProps> = ({ blockId, className }) => 
   const handleDelete = () => {
     if (!node) return;
     if (isBlockLevel) {
-      deleteBlock(block.id);
+      deleteBlock(resolvedBlockId);
     } else if (isTitle) {
-      updateBlock(block.id, { ...(block as any), title: '' });
+      updateBlock(resolvedBlockId, { ...(block as any), title: '' });
     } else if (isItem) {
       const itemId = getItemIdFromNodeId(node.nodeId);
       if (!itemId) return;
       const items = Array.isArray(block.content) ? block.content as any[] : [];
       const idx = items.findIndex((i) => i && i.id === itemId);
       if (idx !== -1) {
-        deleteItemFromBlock(block.id, idx);
+        deleteItemFromBlock(resolvedBlockId, idx);
       }
     } else if (isField) {
       const fieldName = getFieldNameFromNodeId(node.nodeId);
@@ -113,7 +149,7 @@ const EditorToolbar: React.FC<EditorToolbarProps> = ({ blockId, className }) => 
       const isSocialField = node.nodeType === 'social-field';
       if (isPersonalField || isProfileField || isContactField || isSocialField) {
         const info = (block.content as any) || {};
-        updateBlock(block.id, { ...(block as any), content: { ...info, [fieldName]: '' } });
+        updateBlock(resolvedBlockId, { ...(block as any), content: { ...info, [fieldName]: '' } });
       } else {
         const itemId = getItemIdFromNodeId(node.nodeId);
         if (!itemId) return;
@@ -121,14 +157,14 @@ const EditorToolbar: React.FC<EditorToolbarProps> = ({ blockId, className }) => 
         const idx = items.findIndex((i) => i && i.id === itemId);
         if (idx !== -1) {
           const item = items[idx];
-          updateItemInBlock(block.id, idx, { ...item, [fieldName]: '' });
+          updateItemInBlock(resolvedBlockId, idx, { ...item, [fieldName]: '' });
         }
       }
     } else if (isPhoto) {
       const isProfileImage = node.nodeType === 'profile-image-element';
       const info = (block.content as any) || {};
       if (isProfileImage || node.nodeType === 'personal-photo') {
-        updateBlock(block.id, { ...(block as any), content: { ...info, photo: '' } });
+        updateBlock(resolvedBlockId, { ...(block as any), content: { ...info, photo: '' } });
       }
     }
     clearSelection();
@@ -190,28 +226,6 @@ const EditorToolbar: React.FC<EditorToolbarProps> = ({ blockId, className }) => 
     }, 50);
   };
 
-  const handleEditField = () => {
-    if (!node) return;
-    const nodeEl = document.querySelector(`[data-node-id="${node.nodeId}"] [contenteditable="true"]`) as HTMLElement | null;
-    if (nodeEl) {
-      nodeEl.focus();
-      const range = document.createRange();
-      range.selectNodeContents(nodeEl);
-      const sel = window.getSelection();
-      if (sel) {
-        sel.removeAllRanges();
-        sel.addRange(range);
-      }
-    }
-  };
-
-  const handleChangeImage = () => {
-    const fileInput = document.querySelector(`[data-node-id="${node?.nodeId}"] input[type="file"]`) as HTMLInputElement | null;
-    if (fileInput) {
-      fileInput.click();
-    }
-  };
-
   const handleAddItem = () => {
     if (!node || !block) return;
     const items = Array.isArray(block.content) ? block.content as any[] : [];
@@ -238,14 +252,29 @@ const EditorToolbar: React.FC<EditorToolbarProps> = ({ blockId, className }) => 
       case 'custom-section':
         newItem = { id: generateId('item'), content: 'Add your content here.' };
         break;
+      case 'social-links':
+        newItem = { id: generateId('sl'), value: '' };
+        break;
       default:
         return;
     }
     addItemToBlock(block.id, newItem);
     setShowAddMenu(false);
     setTimeout(() => {
-      const prefix = block.type === 'skills' ? 'skill' : block.type === 'languages' ? 'lang' : block.type === 'projects' ? 'proj' : block.type === 'certifications' ? 'cert' : block.type === 'education' ? 'edu' : block.type === 'experience' ? 'exp' : 'custom';
-      selectNode(`${prefix}-item-${newItem.id}`, block.type.slice(0, -1) + '-item', block.id);
+      let nodeId: string;
+      let nodeType: string;
+      if (block.type === 'skills') {
+        nodeId = `skill-${newItem.id}`;
+        nodeType = 'skill-item';
+      } else if (block.type === 'social-links') {
+        nodeId = `social-item-${newItem.id}`;
+        nodeType = 'social-item';
+      } else {
+        const prefix = block.type === 'languages' ? 'lang' : block.type === 'projects' ? 'proj' : block.type === 'certifications' ? 'cert' : block.type === 'education' ? 'edu' : block.type === 'experience' ? 'exp' : 'custom';
+        nodeId = `${prefix}-item-${newItem.id}`;
+        nodeType = block.type.slice(0, -1) + '-item';
+      }
+      selectNode(nodeId, nodeType, block.id);
     }, 50);
   };
 
@@ -262,103 +291,104 @@ const EditorToolbar: React.FC<EditorToolbarProps> = ({ blockId, className }) => 
     }, 50);
   };
 
-  return createPortal(
+  return (
     <div
-      className={`editor-only ${className || ''}`}
+      className="editor-only block-controls-rail"
       onMouseDown={(e) => e.preventDefault()}
       style={{
-        position: 'fixed',
-        top: toolbarRect.top,
-        left: toolbarRect.left,
-        zIndex: 100000,
         display: 'inline-flex',
         alignItems: 'center',
-        gap: 2,
+        gap: 6,
         background: '#1a1a1a',
         borderRadius: 8,
-        padding: '3px 5px',
+        padding: '4px 8px',
         boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
         border: '1px solid #333',
       }}
     >
-      {isBlockLevel && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            cursor: 'grab',
-            color: '#fff',
-            padding: '2px 3px',
-            borderRadius: 4,
-            opacity: 0.9,
-          }}
-          title="Drag to move"
-        >
-          <GripVertical size={12} />
-        </div>
-      )}
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        title="Move"
+        style={{
+          background: 'transparent',
+          border: 'none',
+          color: '#fff',
+          cursor: 'grab',
+          padding: '3px 5px',
+          borderRadius: 4,
+          display: 'flex',
+          alignItems: 'center',
+          opacity: 0.9,
+        }}
+      >
+        <GripVertical size={12} />
+      </button>
       {showAdd && (
         <div style={{ position: 'relative' }}>
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setShowAddMenu((prev) => !prev)}
-            title="Add"
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#fff',
-              cursor: 'pointer',
-              padding: '2px 3px',
-              borderRadius: 4,
-              display: 'flex',
-              alignItems: 'center',
-              opacity: 0.9,
-            }}
-          >
-            <Plus size={12} />
-          </button>
-          {showAddMenu && createPortal(
-            <div
-              ref={addMenuRef}
-              style={{
-                position: 'fixed',
-                zIndex: 100001,
-                background: '#1a1a1a',
-                border: '1px solid #333',
-                borderRadius: 10,
-                boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
-                padding: 6,
-                minWidth: 180,
-                color: '#fff',
-              }}
-            >
-              {(() => {
-                const groups = isBlockLevel || isTitle ? INSERT_GROUPS : isItem ? [{
-                  label: 'ADD ITEM',
-                  items: (node.nodeType === 'bullet-item' || node.nodeType === 'list-item') && (block.type === 'bullet-list' || block.type === 'numbered-list')
-                    ? [{ label: block.type === 'bullet-list' ? 'Bullet item' : 'List item', type: block.type as ResumeBlockType, create: () => ({}) }]
-                    : [{ label: `New ${block.type === 'experience' ? 'experience entry' : block.type === 'education' ? 'education entry' : block.type.slice(0, -1)}`, type: block.type as ResumeBlockType, create: () => ({}) }],
-                }] : [];
-                return groups.map((group) => (
-                  <div key={group.label} style={{ marginBottom: 4 }}>
-                    <div style={{ padding: '4px 12px', fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                      {group.label}
-                    </div>
-                    {group.items.map((option) => (
-                      <button
-                        key={option.label}
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => {
-                          if (isBlockLevel || isTitle) {
-                            handleAdd(option.type);
-                          } else if (node.nodeType === 'bullet-item' || node.nodeType === 'list-item') {
-                            handleAddListItem();
-                          } else if (isItem) {
-                            handleAddItem();
-                          }
-                        }}
+           <button
+             ref={addButtonRef}
+             type="button"
+             onMouseDown={(e) => e.preventDefault()}
+             onClick={() => setShowAddMenu((prev) => !prev)}
+             title="Add"
+             style={{
+               background: 'transparent',
+               border: 'none',
+               color: '#fff',
+               cursor: 'pointer',
+               padding: '3px 5px',
+               borderRadius: 4,
+               display: 'flex',
+               alignItems: 'center',
+               opacity: 0.9,
+             }}
+           >
+             <Plus size={12} />
+           </button>
+           {showAddMenu && createPortal(
+             <div
+               ref={addMenuRef}
+               style={{
+                 position: 'fixed',
+                 top: menuPosition.top,
+                 left: menuPosition.left,
+                 zIndex: 100001,
+                 background: '#1a1a1a',
+                 border: '1px solid #333',
+                 borderRadius: 10,
+                 boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
+                 padding: 6,
+                 minWidth: 180,
+                 color: '#fff',
+               }}
+             >
+               {(() => {
+                 const groups = isBlockLevel || isTitle ? INSERT_GROUPS : isItem && node ? [{
+                   label: 'ADD ITEM',
+                   items: (node.nodeType === 'bullet-item' || node.nodeType === 'list-item') && (block.type === 'bullet-list' || block.type === 'numbered-list')
+                     ? [{ label: block.type === 'bullet-list' ? 'Bullet item' : 'List item', type: block.type as ResumeBlockType, create: () => ({}) }]
+                     : [{ label: `New ${block.type === 'experience' ? 'experience entry' : block.type === 'education' ? 'education entry' : block.type.slice(0, -1)}`, type: block.type as ResumeBlockType, create: () => ({}) }],
+                 }] : [];
+                 return groups.map((group) => (
+                   <div key={group.label} style={{ marginBottom: 4 }}>
+                     <div style={{ padding: '4px 12px', fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                       {group.label}
+                     </div>
+                     {group.items.map((option) => (
+                       <button
+                         key={option.label}
+                         type="button"
+                         onMouseDown={(e) => e.preventDefault()}
+                         onClick={() => {
+                           if (isBlockLevel || isTitle) {
+                             handleAdd(option.type);
+                           } else if (node && (node.nodeType === 'bullet-item' || node.nodeType === 'list-item')) {
+                             handleAddListItem();
+                           } else if (isItem) {
+                             handleAddItem();
+                           }
+                         }}
                         style={{
                           display: 'flex',
                           alignItems: 'center',
@@ -397,7 +427,7 @@ const EditorToolbar: React.FC<EditorToolbarProps> = ({ blockId, className }) => 
           border: 'none',
           color: '#fff',
           cursor: 'pointer',
-          padding: '2px 3px',
+          padding: '3px 5px',
           borderRadius: 4,
           display: 'flex',
           alignItems: 'center',
@@ -416,40 +446,17 @@ const EditorToolbar: React.FC<EditorToolbarProps> = ({ blockId, className }) => 
           border: 'none',
           color: '#EF4444',
           cursor: 'pointer',
-          padding: '2px 3px',
+          padding: '3px 5px',
           borderRadius: 4,
           display: 'flex',
           alignItems: 'center',
           opacity: 0.9,
         }}
       >
-        <Trash2 size={12} />
+        {isBlockLevel || isTitle || isPhoto ? <Trash2 size={12} /> : '×'}
       </button>
-      {isField && (
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={handleEditField}
-          title="Edit"
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: '#fff',
-            cursor: 'pointer',
-            padding: '2px 3px',
-            borderRadius: 4,
-            display: 'flex',
-            alignItems: 'center',
-            opacity: 0.9,
-          }}
-        >
-          <ImageIcon size={12} />
-        </button>
-      )}
-
-    </div>,
-    document.body
+    </div>
   );
 };
 
-export default EditorToolbar;
+export default BlockControls;

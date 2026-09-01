@@ -1,6 +1,6 @@
 import { ResumeData, ResumeBlock, ResumeSection, generateId } from '../../types';
 import { deepCloneResume } from '../../utils/deepClone';
-import { certificationsBlock, educationBlock, experienceBlock, headingBlock, languagesBlock, personalInfoBlock, paragraphBlock, projectsBlock, skillsBlock } from '../../services/resumeBlocks';
+import { certificationsBlock, educationBlock, experienceBlock, headingBlock, languagesBlock, personalInfoBlock, paragraphBlock, projectsBlock, skillsBlock, profileBlock, contactBlock, profileImageBlock } from '../../services/resumeBlocks';
 
 const sections: ResumeSection[] = [
   ['summary', 'Summary'], ['experience', 'Experience'], ['education', 'Education'], ['skills', 'Skills'],
@@ -30,14 +30,20 @@ const sourceResume: ResumeData = {
 };
 
 sourceResume.blocks = [
-  personalInfoBlock({ ...sourceResume.personalInfo }),
+  profileImageBlock({ photo: sourceResume.personalInfo.photo || '' }),
+  profileBlock({ fullName: sourceResume.personalInfo.fullName, jobTitle: sourceResume.personalInfo.jobTitle }),
+  contactBlock({ email: sourceResume.personalInfo.email, phone: sourceResume.personalInfo.phone, location: sourceResume.personalInfo.location, linkedin: sourceResume.personalInfo.linkedin, github: sourceResume.personalInfo.github, website: sourceResume.personalInfo.website }),
+  skillsBlock(sourceResume.skills),
+  languagesBlock(sourceResume.languages),
   headingBlock('About Me', { color: '#1675c1', fontSize: 15 }), paragraphBlock(sourceResume.summary),
-  experienceBlock(sourceResume.experience), educationBlock(sourceResume.education), skillsBlock(sourceResume.skills),
-  languagesBlock(sourceResume.languages), projectsBlock(sourceResume.projects), certificationsBlock(sourceResume.certifications),
+  experienceBlock(sourceResume.experience), educationBlock(sourceResume.education),
+  projectsBlock(sourceResume.projects), certificationsBlock(sourceResume.certifications),
 ].map((block) => {
-  if (block.type === 'personal-info') return { ...block, title: 'Contacts', style: { ...block.style, variant: 'compact' } };
   if (block.type === 'skills') return { ...block, style: { ...block.style, variant: 'european' } };
-  return block;
+  if (['profile-image', 'profile', 'contact', 'social-links', 'personal-info', 'skills', 'languages'].includes(block.type)) {
+    return { ...block, layout: { column: 'left' as const } };
+  }
+  return { ...block, layout: { column: 'right' as const } };
 });
 
 function refreshIds(block: ResumeBlock): ResumeBlock {

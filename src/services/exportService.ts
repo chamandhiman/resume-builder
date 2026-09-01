@@ -143,9 +143,16 @@ export const exportService = {
           case 'profile':
           case 'contact':
           case 'profile-image':
-          case 'social-links':
             if (text) blockLines.push(text, '');
             break;
+          case 'social-links': {
+            const items = Array.isArray(block.content) ? block.content : [];
+            items.forEach((item: any) => {
+              const value = stripHtml(String(item.value || '')).trim();
+              if (value) blockLines.push(value, '');
+            });
+            break;
+          }
           default:
             break;
         }
