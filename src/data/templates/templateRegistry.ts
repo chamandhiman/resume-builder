@@ -1,6 +1,7 @@
 import EuropeanProfessionalTemplate from '../../components/templates/EuropeanProfessionalTemplate';
 import { ResumeData, Template, TemplateIndustry } from '../../types';
 import { createEuropeanProfessionalResume } from './europeanProfessional';
+import resumeSample from '../../assets/images/resume-sample.png';
 
 export interface TemplateRegistryEntry extends Template {
   industries: TemplateIndustry[];
@@ -16,6 +17,7 @@ export const templateRegistry: TemplateRegistryEntry[] = Object.freeze([{
   description: 'Professional two-column resume with a light blue sidebar and structured content.',
   tags: ['professional', 'two-column', 'european', 'ats-friendly'],
   accentColor: '#1675c1',
+  preview: resumeSample,
   industries: ['Technology', 'Software Engineering', 'Business'],
   component: EuropeanProfessionalTemplate,
   createTemplate: createEuropeanProfessionalResume,

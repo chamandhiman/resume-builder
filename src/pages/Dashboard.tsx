@@ -11,10 +11,8 @@ import { cloudJobTrackerService } from '../services/cloudJobTrackerService';
 import { exportService } from '../services/exportService';
 import { ResumeData } from '../types';
 import DashboardStats from '../components/dashboard/DashboardStats';
-import RecentResumes from '../components/dashboard/RecentResumes';
-import QuickActions from '../components/dashboard/QuickActions';
-import EmptyResumeState from '../components/dashboard/EmptyResumeState';
 import DashboardHero from '../components/dashboard/DashboardHero';
+import { Search, Bell, Plus } from 'lucide-react';
 import { generateId } from '../types';
 
 interface DashboardProps {
@@ -232,29 +230,30 @@ const Dashboard: React.FC<DashboardProps> = ({ onCreateNew, onImport, onEditResu
 
   return (
     <div className="dashboard">
-      <DashboardHero onCreateNew={handleCreateNew} />
-
-      <DashboardStats stats={stats} />
-
-      <div className="dashboard-grid">
-        <div className="dashboard-main">
-          {allResumes.length === 0 ? (
-            <EmptyResumeState onCreateNew={handleCreateNew} onImport={handleImport} />
-          ) : (
-            <RecentResumes
-              resumes={allResumes}
-              onEdit={handleEdit}
-              onDelete={handleDelete}
-              onCreateNew={handleCreateNew}
-              onImport={handleImport}
-              onViewAll={onViewAllResumes}
-            />
-          )}
+      <div className="dashboard-top-bar">
+        <div className="dashboard-top-bar-left">
+          <h1 className="dashboard-top-bar-title">Dashboard</h1>
+          <p className="dashboard-top-bar-subtitle">Welcome back, Alex! Here's what's happening with your resume journey.</p>
         </div>
-        <div className="dashboard-side">
-          <QuickActions onCreateNew={handleCreateNew} onImport={handleImport} onBrowseTemplates={onBrowseTemplates} onCreateCoverLetter={onCreateCoverLetter} onCreateJob={onCreateJob} onViewDownloads={onViewDownloads} />
+        <div className="dashboard-top-bar-right">
+          <div className="dashboard-search">
+            <Search size={16} />
+            <input type="text" placeholder="Search resumes..." aria-label="Search resumes" />
+          </div>
+          <button className="dashboard-notifications-btn" aria-label="Notifications">
+            <Bell size={18} />
+            <span className="dashboard-notification-badge">3</span>
+          </button>
+          <button className="btn btn-primary dashboard-create-btn" onClick={handleCreateNew}>
+            <Plus size={16} />
+            Create New
+          </button>
         </div>
       </div>
+
+      <DashboardHero onCreateNew={handleCreateNew} onBrowseTemplates={onBrowseTemplates} />
+
+      <DashboardStats stats={stats} />
 
       {toast && <div className={`dashboard-toast${toastError ? ' dashboard-toast-error' : ''}`}>{toast}</div>}
     </div>

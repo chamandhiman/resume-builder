@@ -1,7 +1,7 @@
 import React from 'react';
 import { ResumeData } from '../../types';
 import { getFontCss } from '../../config/fonts';
-import { getTemplateById } from '../../data/templates/templateRegistry';
+import { getTemplateById, getFreeTemplates } from '../../data/templates/templateRegistry';
 import { EditorProvider } from '../../context/EditorContext';
 
 interface TemplateRendererProps {
@@ -14,6 +14,16 @@ const TemplateRenderer: React.FC<TemplateRendererProps> = ({ templateId, resume 
   const template = getTemplateById(resolvedTemplateId ?? '');
 
   if (!template) {
+    const fallbackTemplate = getFreeTemplates()[0];
+    if (fallbackTemplate) {
+      const FallbackComponent = fallbackTemplate.component;
+      return (
+        <EditorProvider key={fallbackTemplate.id}>
+          <FallbackComponent resume={resume} />
+        </EditorProvider>
+      );
+    }
+
     return (
       <div style={{
         minHeight: '1123px',

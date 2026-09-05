@@ -822,14 +822,14 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
 
         <div className="toolbar-separator" />
 
-        <button
+        {/* <button
           className="toolbar-btn"
           onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); handleDeleteBlock(); }}
           title="Delete block"
           aria-label="Delete block"
         >
           <Trash2 size={14} />
-        </button>
+        </button> */}
       </div>
 
       <div className="toolbar-spacer" />

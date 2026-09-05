@@ -19,11 +19,15 @@ const TemplateCard: React.FC<Props> = ({ template, onUse }) => {
     <div className="template-card">
       <div className="template-card-preview">
         <div className="template-card-preview-inner">
-          <div style={{ width: 794, transform: 'scale(0.27)', transformOrigin: 'top left' }}>
-            <ResumePreviewProvider data={previewData}>
-              <PreviewComponent resume={previewData} />
-            </ResumePreviewProvider>
-          </div>
+          {template.preview ? (
+            <img src={template.preview} alt={template.name} className="template-card-preview-image" />
+          ) : (
+            <div style={{ width: 794, transform: 'scale(0.27)', transformOrigin: 'top left' }}>
+              <ResumePreviewProvider data={previewData}>
+                <PreviewComponent resume={previewData} />
+              </ResumePreviewProvider>
+            </div>
+          )}
         </div>
         <div className="template-card-action-overlay">
           {isPremium && !isUnlocked ? (

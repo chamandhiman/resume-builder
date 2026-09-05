@@ -19,6 +19,7 @@ const styleInsertedBlock = (block: ResumeBlock): ResumeBlock => {
     paragraph: { fontSize: 12, color: '#263746', lineHeight: 1.6 },
     'bullet-list': { fontSize: 12, color: '#263746', lineHeight: 1.6 },
     'numbered-list': { fontSize: 12, color: '#263746', lineHeight: 1.6 },
+    summary: { fontSize: 16, fontWeight: '700', color: '#1675c1' },
     skills: { variant: 'european' },
   };
   return { ...block, style: { ...(defaults[block.type] || {}), ...(block.style || {}) } };
@@ -86,7 +87,7 @@ const EuropeanProfessionalTemplate: React.FC<{ resume: ResumeData }> = ({ resume
       <aside className="european-professional__sidebar" style={{ background: '#dceefa', padding: '10px 12px 10px' }}>
         <Column blocks={sidebarBlocks} allBlocks={blocks} columnId="left-column" />
       </aside>
-      <main className="european-professional__main" style={{ background: '#fff', padding: '10px 12px 10px' }}>
+      <main className="european-professional__main" style={{ background: '#fff', padding: '6px 12px 6px' }}>
         <Column blocks={mainBlocks} allBlocks={blocks} columnId="right-column" />
       </main>
     </div>

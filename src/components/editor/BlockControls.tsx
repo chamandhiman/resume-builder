@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { GripVertical, Copy, Trash2, Plus } from 'lucide-react';
+import { GripVertical, Copy, Trash2, Plus, AlignLeft, AlignCenter, AlignRight } from 'lucide-react';
 import { useResume } from '../../hooks/useResume';
 import { useEditor } from '../../context/EditorContext';
 import { ResumeBlockType, generateId } from '../../types';
@@ -44,41 +44,90 @@ const getFieldNameFromNodeId = (nodeId: string): string | null => {
   return null;
 };
 
+const updateTableContent = (block: any, patch: Record<string, unknown>) => {
+  return { ...block, content: { ...(block.content || {}), ...patch } };
+};
+
+const addTableRow = (block: any, index?: number) => {
+  const tableData = block.content || {};
+  const rawRows = Array.isArray(tableData.rows) ? tableData.rows : [];
+  const colCount = rawRows[0]?.cells?.length || 3;
+  const newRow = {
+    id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    cells: Array.from({ length: colCount }, () => ({ id: `cell-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, content: '', colspan: 1, rowspan: 1, style: {} })),
+  };
+  const newRows = [...rawRows];
+  if (typeof index === 'number') {
+    newRows.splice(index, 0, newRow);
+  } else {
+    newRows.push(newRow);
+  }
+  return updateTableContent(block, { rows: newRows });
+};
+
+const removeTableRow = (block: any, rowIndex: number) => {
+  const tableData = block.content || {};
+  const rawRows = Array.isArray(tableData.rows) ? tableData.rows : [];
+  if (rawRows.length <= 1) return null;
+  const newRows = rawRows.filter((_: any, idx: number) => idx !== rowIndex);
+  return updateTableContent(block, { rows: newRows });
+};
+
+const addTableColumn = (block: any, index?: number) => {
+  const tableData = block.content || {};
+  const rawRows = Array.isArray(tableData.rows) ? tableData.rows : [];
+  const newRows = rawRows.map((row: any) => {
+    const cells = [...row.cells];
+    const newCell = { id: `cell-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, content: '', colspan: 1, rowspan: 1, style: {} };
+    if (typeof index === 'number') {
+      cells.splice(index, 0, newCell);
+    } else {
+      cells.push(newCell);
+    }
+    return { ...row, cells };
+  });
+  return updateTableContent(block, { rows: newRows });
+};
+
+const removeTableColumn = (block: any, colIndex: number) => {
+  const tableData = block.content || {};
+  const rawRows = Array.isArray(tableData.rows) ? tableData.rows : [];
+  if (rawRows[0]?.cells?.length <= 1) return null;
+  const newRows = rawRows.map((row: any) => ({
+    ...row,
+    cells: row.cells.filter((_: any, idx: number) => idx !== colIndex),
+  }));
+  return updateTableContent(block, { rows: newRows });
+};
+
 interface BlockControlsProps {
   blockId: string;
   visible?: boolean;
 }
 
 const BlockControls: React.FC<BlockControlsProps> = ({ blockId, visible = false }) => {
-  const [showAddMenu, setShowAddMenu] = useState(false);
+  const [showTableMenu, setShowTableMenu] = useState(false);
   const { selectedNode, selectNode, clearSelection } = useEditor();
   const { deleteBlock, duplicateBlock, addBlockAfter, deleteItemFromBlock, duplicateItemInBlock, addItemToBlock, updateBlock, updateItemInBlock, updateBlockContent, blocks } = useResume();
-  const addMenuRef = useRef<HTMLDivElement | null>(null);
-  const addButtonRef = useRef<HTMLButtonElement | null>(null);
-  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+  const tableMenuRef = useRef<HTMLDivElement | null>(null);
+  const tableButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (!showAddMenu) return;
+    if (!showTableMenu) return;
 
     const handleClickOutside = (event: MouseEvent) => {
-      if (addMenuRef.current && !addMenuRef.current.contains(event.target as Node) && addButtonRef.current && !addButtonRef.current.contains(event.target as Node)) {
-        setShowAddMenu(false);
-      }
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (tableMenuRef.current && tableMenuRef.current.contains(target)) return;
+      if (tableButtonRef.current && tableButtonRef.current.contains(target)) return;
+      setShowTableMenu(false);
     };
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setShowAddMenu(false);
+        setShowTableMenu(false);
       }
     };
-
-    if (addButtonRef.current) {
-      const rect = addButtonRef.current.getBoundingClientRect();
-      setMenuPosition({
-        top: rect.bottom + 4,
-        left: rect.left,
-      });
-    }
 
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
@@ -87,7 +136,7 @@ const BlockControls: React.FC<BlockControlsProps> = ({ blockId, visible = false 
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleEscape);
     };
-  }, [showAddMenu]);
+  }, [showTableMenu]);
 
   const node = selectedNode;
   const isBlockSelected = !!node && node.parentBlockId === blockId && node.nodeId === `block-${blockId}`;
@@ -220,7 +269,6 @@ const BlockControls: React.FC<BlockControlsProps> = ({ blockId, visible = false 
         newBlock = paragraphBlock('Add your text here. Click to edit.');
     }
     addBlockAfter(block.id, newBlock);
-    setShowAddMenu(false);
     setTimeout(() => {
       selectNode(`block-${newBlock.id}`, newBlock.type, newBlock.id);
     }, 50);
@@ -259,7 +307,6 @@ const BlockControls: React.FC<BlockControlsProps> = ({ blockId, visible = false 
         return;
     }
     addItemToBlock(block.id, newItem);
-    setShowAddMenu(false);
     setTimeout(() => {
       let nodeId: string;
       let nodeType: string;
@@ -284,7 +331,6 @@ const BlockControls: React.FC<BlockControlsProps> = ({ blockId, visible = false 
     const items = Array.isArray(block.content) ? [...(block.content as string[]), isBullet ? 'New bullet item' : 'New list item'] : [isBullet ? 'New bullet item' : 'New list item'];
     const newIndex = items.length - 1;
     updateBlockContent(block.id, items);
-    setShowAddMenu(false);
     setTimeout(() => {
       const prefix = isBullet ? 'bullet' : 'list';
       selectNode(`${prefix}-${block.id}-${newIndex}`, isBullet ? 'bullet-item' : 'list-item', block.id);
@@ -324,99 +370,6 @@ const BlockControls: React.FC<BlockControlsProps> = ({ blockId, visible = false 
       >
         <GripVertical size={12} />
       </button>
-      {showAdd && (
-        <div style={{ position: 'relative' }}>
-           <button
-             ref={addButtonRef}
-             type="button"
-             onMouseDown={(e) => e.preventDefault()}
-             onClick={() => setShowAddMenu((prev) => !prev)}
-             title="Add"
-             style={{
-               background: 'transparent',
-               border: 'none',
-               color: '#fff',
-               cursor: 'pointer',
-               padding: '3px 5px',
-               borderRadius: 4,
-               display: 'flex',
-               alignItems: 'center',
-               opacity: 0.9,
-             }}
-           >
-             <Plus size={12} />
-           </button>
-           {showAddMenu && createPortal(
-             <div
-               ref={addMenuRef}
-               style={{
-                 position: 'fixed',
-                 top: menuPosition.top,
-                 left: menuPosition.left,
-                 zIndex: 100001,
-                 background: '#1a1a1a',
-                 border: '1px solid #333',
-                 borderRadius: 10,
-                 boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
-                 padding: 6,
-                 minWidth: 180,
-                 color: '#fff',
-               }}
-             >
-               {(() => {
-                 const groups = isBlockLevel || isTitle ? INSERT_GROUPS : isItem && node ? [{
-                   label: 'ADD ITEM',
-                   items: (node.nodeType === 'bullet-item' || node.nodeType === 'list-item') && (block.type === 'bullet-list' || block.type === 'numbered-list')
-                     ? [{ label: block.type === 'bullet-list' ? 'Bullet item' : 'List item', type: block.type as ResumeBlockType, create: () => ({}) }]
-                     : [{ label: `New ${block.type === 'experience' ? 'experience entry' : block.type === 'education' ? 'education entry' : block.type.slice(0, -1)}`, type: block.type as ResumeBlockType, create: () => ({}) }],
-                 }] : [];
-                 return groups.map((group) => (
-                   <div key={group.label} style={{ marginBottom: 4 }}>
-                     <div style={{ padding: '4px 12px', fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                       {group.label}
-                     </div>
-                     {group.items.map((option) => (
-                       <button
-                         key={option.label}
-                         type="button"
-                         onMouseDown={(e) => e.preventDefault()}
-                         onClick={() => {
-                           if (isBlockLevel || isTitle) {
-                             handleAdd(option.type);
-                           } else if (node && (node.nodeType === 'bullet-item' || node.nodeType === 'list-item')) {
-                             handleAddListItem();
-                           } else if (isItem) {
-                             handleAddItem();
-                           }
-                         }}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                          width: '100%',
-                          padding: '6px 12px',
-                          border: 'none',
-                          background: 'transparent',
-                          color: '#e5e7eb',
-                          fontSize: 12,
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          borderRadius: 4,
-                        }}
-                        onMouseEnter={(e) => (e.currentTarget.style.background = '#333')}
-                        onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
-                ));
-              })()}
-            </div>,
-            document.body
-          )}
-        </div>
-      )}
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
@@ -453,8 +406,95 @@ const BlockControls: React.FC<BlockControlsProps> = ({ blockId, visible = false 
           opacity: 0.9,
         }}
       >
-        {isBlockLevel || isTitle || isPhoto ? <Trash2 size={12} /> : '×'}
+         <Trash2 size={12} />
       </button>
+      {currentNodeType === 'table' && block.type === 'table' && (
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#111', borderRadius: 8, padding: '4px 8px', border: '1px solid #2a2a2a', boxShadow: '0 2px 8px rgba(0,0,0,0.35)' }}>
+          <div style={{ position: 'relative' }}>
+            <button
+              ref={tableButtonRef}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setShowTableMenu((prev) => !prev)}
+              title="Table actions"
+              style={{ background: 'rgba(223, 255, 0, 0.12)', border: '1px solid rgba(223, 255, 0, 0.35)', color: '#DFFF00', cursor: 'pointer', padding: '3px 10px', borderRadius: 6, display: 'inline-flex', alignItems: 'center', fontSize: 11, fontWeight: 700, gap: 4, fontFamily: 'var(--font-sans)' }}
+            >
+              <Plus size={11} /> Table
+            </button>
+            {showTableMenu && tableButtonRef.current && createPortal(
+              <div
+                ref={tableMenuRef}
+                onMouseDown={(e) => e.stopPropagation()}
+                style={{ position: 'fixed', top: tableButtonRef.current.getBoundingClientRect().bottom + 4, left: tableButtonRef.current.getBoundingClientRect().left, zIndex: 100002, background: '#1a1a1a', border: '1px solid #333', borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,0.5)', padding: 4, minWidth: 140 }}
+              >
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { const next = addTableRow(block); if (next) updateBlock(resolvedBlockId, next); setShowTableMenu(false); }} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '6px 10px', border: 'none', background: 'transparent', color: '#10B981', fontSize: 12, cursor: 'pointer', textAlign: 'left', borderRadius: 4, fontFamily: 'var(--font-sans)', fontWeight: 600 }}>
+                  <Plus size={12} /> Add Row
+                </button>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { const next = removeTableRow(block, ((block as any).content?.rows?.length || 1) - 1); if (next) updateBlock(resolvedBlockId, next); setShowTableMenu(false); }} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '6px 10px', border: 'none', background: 'transparent', color: '#EF4444', fontSize: 12, cursor: 'pointer', textAlign: 'left', borderRadius: 4, fontFamily: 'var(--font-sans)', fontWeight: 600 }}>
+                  <Trash2 size={12} /> Remove Row
+                </button>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { const next = addTableColumn(block); if (next) updateBlock(resolvedBlockId, next); setShowTableMenu(false); }} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '6px 10px', border: 'none', background: 'transparent', color: '#3B82F6', fontSize: 12, cursor: 'pointer', textAlign: 'left', borderRadius: 4, fontFamily: 'var(--font-sans)', fontWeight: 600 }}>
+                  <Plus size={12} /> Add Column
+                </button>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { const next = removeTableColumn(block, ((block as any).content?.rows?.[0]?.cells?.length || 1) - 1); if (next) updateBlock(resolvedBlockId, next); setShowTableMenu(false); }} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '6px 10px', border: 'none', background: 'transparent', color: '#EF4444', fontSize: 12, cursor: 'pointer', textAlign: 'left', borderRadius: 4, fontFamily: 'var(--font-sans)', fontWeight: 600 }}>
+                  <Trash2 size={12} /> Remove Column
+                </button>
+              </div>,
+              document.body
+            )}
+          </div>
+          <div style={{ width: 1, height: 16, background: '#2a2a2a', margin: '0 2px' }} />
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => updateBlock(resolvedBlockId, { content: { ...(block as any).content, textAlign: 'left' } })}
+            title="Align left"
+            style={{ background: ((block as any).content.textAlign === 'left' ? 'rgba(255,255,255,0.12)' : 'transparent'), border: 'none', color: ((block as any).content.textAlign === 'left' ? '#DFFF00' : '#fff'), cursor: 'pointer', padding: '3px 6px', borderRadius: 4, display: 'flex', alignItems: 'center', opacity: 0.95 }}
+          >
+            <AlignLeft size={12} />
+          </button>
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => updateBlock(resolvedBlockId, { content: { ...(block as any).content, textAlign: 'center' } })}
+            title="Align center"
+            style={{ background: ((block as any).content.textAlign === 'center' ? 'rgba(255,255,255,0.12)' : 'transparent'), border: 'none', color: ((block as any).content.textAlign === 'center' ? '#DFFF00' : '#fff'), cursor: 'pointer', padding: '3px 6px', borderRadius: 4, display: 'flex', alignItems: 'center', opacity: 0.95 }}
+          >
+            <AlignCenter size={12} />
+          </button>
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => updateBlock(resolvedBlockId, { content: { ...(block as any).content, textAlign: 'right' } })}
+            title="Align right"
+            style={{ background: ((block as any).content.textAlign === 'right' ? 'rgba(255,255,255,0.12)' : 'transparent'), border: 'none', color: ((block as any).content.textAlign === 'right' ? '#DFFF00' : '#fff'), cursor: 'pointer', padding: '3px 6px', borderRadius: 4, display: 'flex', alignItems: 'center', opacity: 0.95 }}
+          >
+            <AlignRight size={12} />
+          </button>
+          <div style={{ width: 1, height: 16, background: '#2a2a2a', margin: '0 2px' }} />
+          <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 2, position: 'relative' }} title="Border color">
+            <input
+              type="color"
+              value={(block as any).content.borderColor || '#000000'}
+              onChange={(e) => updateBlock(resolvedBlockId, { content: { ...(block as any).content, borderColor: e.target.value } })}
+              onMouseDown={(e) => e.preventDefault()}
+              style={{ width: 24, height: 24, padding: 0, border: '1px solid #888', borderRadius: 4, background: 'transparent', cursor: 'pointer', display: 'block' }}
+            />
+            <span style={{ fontSize: 8, color: '#aaa', whiteSpace: 'nowrap', lineHeight: 1 }}>Color</span>
+          </div>
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => updateBlock(resolvedBlockId, { content: { ...(block as any).content, showBorders: !(block as any).content.showBorders } })}
+            title={(block as any).content.showBorders === false ? 'Show borders' : 'Hide borders'}
+            style={{ background: 'transparent', border: 'none', color: ((block as any).content.showBorders === false ? '#EF4444' : '#DFFF00'), cursor: 'pointer', padding: '3px 6px', borderRadius: 4, display: 'flex', alignItems: 'center', opacity: 0.95 }}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+            </svg>
+          </button>
+        </div>
+      )}
     </div>
   );
 };

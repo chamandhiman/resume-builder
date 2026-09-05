@@ -323,6 +323,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
       if (!text.trim()) return null;
       const baseStyle = { fontSize: 12, color: '#333', lineHeight: 'normal', margin: '0 0 8px', outline: 'none' } as React.CSSProperties;
       const mergedStyle = { ...baseStyle, ...(block.style || {}) };
+      const titleColor = (block.style as any)?.color || '#1a1a1a';
       return (
         <Node nodeId={`block-${block.id}`} nodeType="summary" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <Node nodeId={`summary-title-${block.id}`} nodeType="summary-title" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
@@ -330,7 +331,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
               value={title}
               onChange={(v) => updateBlock(block.id, { ...(block as any), content: { ...data, title: v } })}
               tag="h3"
-              style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 8px', outline: 'none' }}
+              style={{ fontSize: 16, fontWeight: '700', color: titleColor, margin: '0 0 8px', outline: 'none' }}
             />
           </Node>
           <Node nodeId={`summary-text-${block.id}`} nodeType="summary-text" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
@@ -564,10 +565,15 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
     }
 
     case 'divider':
+      const dividerStyle = (block.style || {}) as Record<string, string | number>;
       return (
         <Node nodeId={`block-${block.id}`} nodeType="divider" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <hr
-            style={{ border: 'none', borderTop: '1px solid #e5e7eb', margin: '8px 0' }}
+            style={{
+              border: 'none',
+              borderTop: '1px solid #e5e7eb',
+              margin: `${dividerStyle.marginTop ?? 8}px 0 ${dividerStyle.marginBottom ?? 8}px`,
+            }}
           />
         </Node>
       );
@@ -598,7 +604,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
               />
             </Node>
             {items.map((item, idx) => (
-              <Node key={item.id || idx} nodeId={`exp-item-${item.id}`} nodeType="experience-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 0, paddingLeft: 0 }}>
+              <Node key={item.id || idx} nodeId={`exp-item-${item.id}`} nodeType="experience-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 8, paddingLeft: 0 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 0 }}>
                   <div style={{ flex: 1 }}>
                      <Node nodeId={`exp-field-${item.id}-position`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'position')}>
@@ -748,7 +754,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
               />
             </Node>
             {items.map((item, idx) => (
-              <Node key={item.id || idx} nodeId={`edu-item-${item.id}`} nodeType="education-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 0, position: 'relative' }}>
+              <Node key={item.id || idx} nodeId={`edu-item-${item.id}`} nodeType="education-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 8, position: 'relative' }}>
                 {item.degree ? (
                   <Node nodeId={`edu-field-${item.id}-degree`} nodeType="education-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'degree')}>
                     <EditableText
@@ -847,7 +853,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 ))}
               </div>
             ) : items.map((item, idx) => (
-              <Node key={item.id || idx} nodeId={`skill-${item.id}`} nodeType="skill-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 0, position: 'relative', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Node key={item.id || idx} nodeId={`skill-${item.id}`} nodeType="skill-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 6, position: 'relative', display: 'flex', alignItems: 'center', gap: 6 }}>
                 <EditableText
                   value={item.name || ''}
                   onChange={(v) => updateItemInBlock(block.id, idx, { ...item, name: v })}
@@ -1461,92 +1467,171 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
 
       case 'table': {
         const tableData = (block.content as any) || {};
-        const rows = Array.isArray(tableData.rows) ? tableData.rows : [];
+        const rawRows = Array.isArray(tableData.rows) ? tableData.rows : [];
         const showBorders = tableData.showBorders !== false;
         const borderWidth = tableData.borderWidth || 1;
         const borderColor = tableData.borderColor || '#000000';
+        const borderStyle = tableData.borderStyle || 'solid';
+        const borderRadius = tableData.borderRadius || 0;
         const cellPadding = tableData.cellPadding || 'medium';
+        const cellBackground = tableData.cellBackground || '';
+        const textAlign = tableData.textAlign || 'left';
+        const verticalAlign = tableData.verticalAlign || 'middle';
         const paddingMap = { small: 4, medium: 8, large: 12 };
         const padding = paddingMap[cellPadding as keyof typeof paddingMap] || 8;
+        const columnWidths = Array.isArray(tableData.columnWidths) ? tableData.columnWidths : [];
+        const rowHeights = Array.isArray(tableData.rowHeights) ? tableData.rowHeights : [];
 
-        const addRow = () => {
+        const updateTable = (patch: Record<string, unknown>) => {
+          updateBlock(block.id, { content: { ...tableData, ...patch } });
+        };
+
+        const updateRows = (rows: any[]) => {
+          updateTable({ rows });
+        };
+
+        const updateCell = (rowIndex: number, colIndex: number, patch: Record<string, unknown>) => {
+          const newRows = [...rawRows];
+          const row = { ...newRows[rowIndex], cells: [...newRows[rowIndex].cells] };
+          const cell = { ...row.cells[colIndex], ...patch };
+          row.cells[colIndex] = cell;
+          newRows[rowIndex] = row;
+          updateRows(newRows);
+        };
+
+        const addRow = (index?: number) => {
+          const colCount = rawRows[0]?.cells.length || 3;
           const newRow = {
             id: generateId('row'),
-            cells: rows[0]?.cells.map(() => ({ id: generateId('cell'), content: '' })) || Array.from({ length: 3 }, () => ({ id: generateId('cell'), content: '' })),
+            cells: Array.from({ length: colCount }, () => ({ id: generateId('cell'), content: '', colspan: 1, rowspan: 1, style: {} })),
           };
-          updateBlock(block.id, { content: { ...tableData, rows: [...rows, newRow] } });
+          const newRows = [...rawRows];
+          if (typeof index === 'number') {
+            newRows.splice(index, 0, newRow);
+          } else {
+            newRows.push(newRow);
+          }
+          updateRows(newRows);
         };
 
         const deleteRow = (rowIndex: number) => {
-          if (rows.length <= 1) return;
-          const newRows = rows.filter((_: any, idx: number) => idx !== rowIndex);
-          updateBlock(block.id, { content: { ...tableData, rows: newRows } });
+          if (rawRows.length <= 1) return;
+          const newRows = rawRows.filter((_: any, idx: number) => idx !== rowIndex);
+          updateRows(newRows);
         };
 
-        const addColumn = () => {
-          const newRows = rows.map((row: any) => ({
-            ...row,
-            cells: [...row.cells, { id: generateId('cell'), content: '' }],
-          }));
-          updateBlock(block.id, { content: { ...tableData, rows: newRows } });
+        const addColumn = (index?: number) => {
+          const newRows = rawRows.map((row: any) => {
+            const cells = [...row.cells];
+            const newCell = { id: generateId('cell'), content: '', colspan: 1, rowspan: 1, style: {} };
+            if (typeof index === 'number') {
+              cells.splice(index, 0, newCell);
+            } else {
+              cells.push(newCell);
+            }
+            return { ...row, cells };
+          });
+          updateRows(newRows);
         };
 
         const deleteColumn = (colIndex: number) => {
-          if (rows[0]?.cells.length <= 1) return;
-          const newRows = rows.map((row: any) => ({
+          if (rawRows[0]?.cells.length <= 1) return;
+          const newRows = rawRows.map((row: any) => ({
             ...row,
             cells: row.cells.filter((_: any, idx: number) => idx !== colIndex),
           }));
-          updateBlock(block.id, { content: { ...tableData, rows: newRows } });
+          updateRows(newRows);
         };
 
-        const updateCell = (rowIndex: number, colIndex: number, content: string) => {
-          const newRows = [...rows];
-          newRows[rowIndex] = {
-            ...newRows[rowIndex],
-            cells: newRows[rowIndex].cells.map((cell: any, idx: number) => (idx === colIndex ? { ...cell, content } : cell)),
-          };
-          updateBlock(block.id, { content: { ...tableData, rows: newRows } });
+        const mergeCells = (startRow: number, startCol: number, endRow: number, endCol: number) => {
+          if (startRow === endRow && startCol === endCol) return;
+          const newRows = rawRows.map((row: any) => ({ ...row, cells: [...row.cells] }));
+          const minRow = Math.min(startRow, endRow);
+          const maxRow = Math.max(startRow, endRow);
+          const minCol = Math.min(startCol, endCol);
+          const maxCol = Math.max(startCol, endCol);
+          const mergedContent = [];
+          for (let r = minRow; r <= maxRow; r++) {
+            for (let c = minCol; c <= maxCol; c++) {
+              const cell = newRows[r].cells[c];
+              if (cell && cell.content) mergedContent.push(cell.content);
+            }
+          }
+          const mainCell = { ...newRows[minRow].cells[minCol], content: mergedContent.join(' '), colspan: maxCol - minCol + 1, rowspan: maxRow - minRow + 1 };
+          newRows[minRow].cells[minCol] = mainCell;
+          for (let r = minRow; r <= maxRow; r++) {
+            for (let c = minCol; c <= maxCol; c++) {
+              if (r === minRow && c === minCol) continue;
+              newRows[r].cells[c] = { ...newRows[r].cells[c], content: '', colspan: 0, rowspan: 0 };
+            }
+          }
+          updateRows(newRows);
         };
 
-        const borderStyle = showBorders ? `${borderWidth}px solid ${borderColor}` : 'none';
+        const unmergeCells = (rowIndex: number, colIndex: number) => {
+          const cell = rawRows[rowIndex]?.cells[colIndex];
+          if (!cell || (cell.colspan || 1) === 1 && (cell.rowspan || 1) === 1) return;
+          const newRows = rawRows.map((row: any) => ({ ...row, cells: [...row.cells] }));
+          const colspan = cell.colspan || 1;
+          const rowspan = cell.rowspan || 1;
+          newRows[rowIndex].cells[colIndex] = { ...cell, colspan: 1, rowspan: 1 };
+          for (let r = rowIndex; r < rowIndex + rowspan && r < newRows.length; r++) {
+            for (let c = colIndex; c < colIndex + colspan && c < (newRows[r]?.cells.length || 0); c++) {
+              if (r === rowIndex && c === colIndex) continue;
+              if (!newRows[r]) continue;
+              newRows[r].cells[c] = { ...newRows[r].cells[c], content: '', colspan: 1, rowspan: 1 };
+            }
+          }
+          updateRows(newRows);
+        };
+
+        const borderStyleValue = showBorders ? `${borderWidth}px ${borderStyle} ${borderColor}` : 'none';
+        const tableStyle: React.CSSProperties = {
+          width: '100%',
+          borderCollapse: 'collapse',
+          border: borderStyleValue,
+          borderRadius,
+          overflow: 'hidden',
+          tableLayout: 'fixed',
+        };
 
         return (
-           <Node nodeId={`block-${block.id}`} nodeType="table" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
-            <div style={{ margin: '0 0 8px' }}>
-              <div style={{ display: 'flex', gap: 6, marginBottom: 0, flexWrap: 'wrap', alignItems: 'center' }}>
-                <button className="editor-only" type="button" onMouseDown={(e) => e.preventDefault()} onClick={addRow} style={{ fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}>+ Row</button>
-                <button className="editor-only" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => deleteRow(rows.length - 1)} style={{ fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}>- Row</button>
-                <button className="editor-only" type="button" onMouseDown={(e) => e.preventDefault()} onClick={addColumn} style={{ fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}>+ Column</button>
-                <button className="editor-only" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => deleteColumn(rows[0]?.cells.length - 1 || 0)} style={{ fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}>- Column</button>
-                <button className="editor-only" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => updateBlock(block.id, { content: { ...tableData, showBorders: !showBorders } })} style={{ fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}>
-                  {showBorders ? 'Hide Borders' : 'Show Borders'}
-                </button>
-              </div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', border: borderStyle }}>
+          <Node nodeId={`block-${block.id}`} nodeType="table" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={tableStyle}>
                 <tbody>
-                  {rows.map((row: any, rowIndex: number) => (
-                    <tr key={row.id || rowIndex}>
-                      {row.cells.map((cell: any, colIndex: number) => (
-                        <td
-                          key={cell.id || colIndex}
-                          style={{
-                            border: borderStyle,
-                            padding: `${padding}px`,
-                            fontSize: 12,
-                            color: '#333',
-                            minWidth: 80,
-                            outline: 'none',
-                          }}
-                        >
-                          <EditableText
-                            value={cell.content || ''}
-                            onChange={(v) => updateCell(rowIndex, colIndex, v)}
-                            tag="div"
-                            style={{ fontSize: 12, color: '#333', outline: 'none', minHeight: 20 }}
-                          />
-                        </td>
-                      ))}
+                  {rawRows.map((row: any, rowIndex: number) => (
+                    <tr key={row.id || rowIndex} style={{ height: rowHeights[rowIndex] || undefined }}>
+                      {row.cells.map((cell: any, colIndex: number) => {
+                        if ((cell.colspan || 1) <= 0) return null;
+                        const cellStyle: React.CSSProperties = {
+                          border: borderStyleValue,
+                          padding: `${padding}px`,
+                          fontSize: 12,
+                          color: '#333',
+                          minWidth: 80,
+                          outline: 'none',
+                          textAlign: textAlign as React.CSSProperties['textAlign'],
+                          verticalAlign: verticalAlign as React.CSSProperties['verticalAlign'],
+                          background: cellBackground || cell.style?.background || '',
+                          width: columnWidths[colIndex] || undefined,
+                        };
+                        return (
+                          <td
+                            key={cell.id || colIndex}
+                            colSpan={cell.colspan || 1}
+                            rowSpan={cell.rowspan || 1}
+                            style={cellStyle}
+                          >
+                            <EditableText
+                              value={cell.content || ''}
+                              onChange={(v) => updateCell(rowIndex, colIndex, { content: v })}
+                              tag="div"
+                              style={{ fontSize: 12, color: '#333', outline: 'none', minHeight: 20 }}
+                            />
+                          </td>
+                        );
+                      })}
                     </tr>
                   ))}
                 </tbody>

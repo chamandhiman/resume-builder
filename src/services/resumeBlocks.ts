@@ -77,13 +77,29 @@ function tableBlock(rows = 3, cols = 3): ResumeBlock {
     cells: Array.from({ length: cols }, (_, c) => ({
       id: generateId('cell'),
       content: r === 0 ? `Header ${c + 1}` : `Cell ${r * cols + c + 1}`,
+      colspan: 1,
+      rowspan: 1,
+      style: {},
     })),
   }));
   return {
     id: generateId('blk'),
     type: 'table',
     title: 'Table',
-    content: { rows: tableRows, showBorders: false, borderWidth: 1, borderColor: '#000000', cellPadding: 'medium' },
+    content: {
+      rows: tableRows,
+      showBorders: true,
+      borderWidth: 1,
+      borderColor: '#000000',
+      borderStyle: 'solid',
+      borderRadius: 0,
+      cellPadding: 'medium',
+      cellBackground: '',
+      textAlign: 'left',
+      verticalAlign: 'middle',
+      columnWidths: Array.from({ length: cols }, () => ''),
+      rowHeights: Array.from({ length: rows }, () => ''),
+    },
     style: {},
   };
 }
@@ -442,23 +458,24 @@ export function ensureBlocks(resume: ResumeData): ResumeBlock[] {
 }
 
 function migrateSummaryBlocks(blocks: ResumeBlock[]): ResumeBlock[] {
-  if (blocks.length < 2) return blocks;
-  const first = blocks[0];
-  const second = blocks[1];
-  const headingText = typeof first.content === 'string' ? first.content : '';
-  const isSummaryHeading = /^(professional\s+summary|summary|about\s+me|about)$/i.test(headingText.trim());
-  if (first.type === 'heading' && second.type === 'paragraph' && isSummaryHeading) {
-    const summaryText = typeof second.content === 'string' ? second.content : '';
-    const summary: ResumeBlock = {
-      id: first.id,
-      type: 'summary',
-      content: { title: headingText.trim(), text: summaryText },
-      style: { ...(first.style || {}), ...(second.style || {}) },
-    };
-    const rest = blocks.slice(2);
-    return [summary, ...rest];
-  }
-  return blocks;
+  const headingIndex = blocks.findIndex((block) => {
+    const text = typeof block.content === 'string' ? block.content : '';
+    return block.type === 'heading' && /^(professional\s+summary|summary|about\s+me|about)$/i.test(text.trim());
+  });
+  if (headingIndex === -1 || headingIndex + 1 >= blocks.length) return blocks;
+  const headingBlock = blocks[headingIndex];
+  const nextBlock = blocks[headingIndex + 1];
+  const summaryText = typeof nextBlock.content === 'string' ? nextBlock.content : '';
+  if (nextBlock.type !== 'paragraph' || !summaryText.trim()) return blocks;
+  const summary: ResumeBlock = {
+    id: headingBlock.id,
+    type: 'summary',
+    content: { title: (typeof headingBlock.content === 'string' ? headingBlock.content : '').trim(), text: summaryText },
+    style: { ...(headingBlock.style || {}), ...(nextBlock.style || {}) },
+  };
+  const before = blocks.slice(0, headingIndex);
+  const after = blocks.slice(headingIndex + 2);
+  return [...before, summary, ...after];
 }
 
 export { headingBlock, paragraphBlock, summaryBlock, bulletBlock, dividerBlock, spacerBlock, experienceBlock, educationBlock, skillsBlock, projectsBlock, certificationsBlock, languagesBlock, customSectionBlock, personalInfoBlock, profileBlock, contactBlock, profileImageBlock, socialLinksBlock, tableBlock };

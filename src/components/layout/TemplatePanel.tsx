@@ -146,9 +146,13 @@ const TemplatePanelCard: React.FC<TemplatePanelCardProps> = memo(({ template, se
     >
       <div className="template-panel-card-preview">
         <div className="template-panel-card-preview-inner">
-          <ResumePreviewProvider data={previewData}>
-            <TemplateComponent resume={previewData} />
-          </ResumePreviewProvider>
+          {template.preview ? (
+            <img src={template.preview} alt={template.name} className="template-card-preview-image" />
+          ) : (
+            <ResumePreviewProvider data={previewData}>
+              <TemplateComponent resume={previewData} />
+            </ResumePreviewProvider>
+          )}
         </div>
         {selected && (
           <div className="template-panel-card-check">
