@@ -72,10 +72,11 @@ function sanitizeProjects(projects: unknown): Project[] {
   if (!Array.isArray(projects)) return defaultResumeData.projects;
   return projects.map((proj: unknown) => {
     const p = proj as Partial<Project>;
+    const rawDesc = Array.isArray(p.description) ? p.description : [stripHtml(p.description || '')].filter(Boolean);
     return {
       id: typeof p.id === 'string' ? p.id : `proj-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name: stripHtml(p.name) || '',
-      description: stripHtml(p.description) || '',
+      description: rawDesc.map((d) => stripHtml(d)),
       technologies: Array.isArray(p.technologies) ? p.technologies.map((t: unknown) => stripHtml(t as string)) : [],
       url: p.url ? stripHtml(p.url) : undefined,
     };

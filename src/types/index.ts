@@ -69,7 +69,7 @@ export interface Skill {
 export interface Project {
   id: string;
   name: string;
-  description: string;
+  description: string[];
   technologies?: string[];
   url?: string;
 }
@@ -121,6 +121,7 @@ export interface ResumeBlock {
   layout?: {
     column: 'left' | 'right';
   };
+  variant?: string;
 }
 
 export interface CustomSectionItem {

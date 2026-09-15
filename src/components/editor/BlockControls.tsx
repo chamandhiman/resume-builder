@@ -5,7 +5,6 @@ import { useResume } from '../../hooks/useResume';
 import { useEditor } from '../../context/EditorContext';
 import { ResumeBlockType, generateId } from '../../types';
 import { headingBlock, paragraphBlock, bulletBlock, dividerBlock, spacerBlock, experienceBlock, educationBlock, skillsBlock, projectsBlock, certificationsBlock, languagesBlock, customSectionBlock, personalInfoBlock } from '../../services/resumeBlocks';
-import { INSERT_GROUPS } from './InsertControl';
 
 const getItemIndexFromNodeId = (blockId: string, nodeId: string): number | null => {
   if (nodeId.startsWith('bullet-')) {
@@ -254,7 +253,7 @@ const BlockControls: React.FC<BlockControlsProps> = ({ blockId, visible = false 
         newBlock = skillsBlock([{ id: generateId('skill'), name: 'Skill Name', level: 3 }]);
         break;
       case 'projects':
-        newBlock = projectsBlock([{ id: generateId('proj'), name: 'Project Name', description: 'Describe your project, technologies used, and results here.', technologies: [], url: '' }]);
+        newBlock = projectsBlock([{ id: generateId('proj'), name: 'Project Name', description: ['Describe your project, technologies used, and results here.'], technologies: [], url: '' }]);
         break;
       case 'certifications':
         newBlock = certificationsBlock([{ id: generateId('cert'), name: 'Certification Name', issuer: 'Issuing Organization', date: '2024', url: '', credentialId: '' }]);
@@ -289,7 +288,7 @@ const BlockControls: React.FC<BlockControlsProps> = ({ blockId, visible = false 
         newItem = { id: generateId('skill'), name: 'Skill Name', level: 3 };
         break;
       case 'projects':
-        newItem = { id: generateId('proj'), name: 'Project Name', description: 'Describe your project, technologies used, and results here.', technologies: [], url: '' };
+        newItem = { id: generateId('proj'), name: 'Project Name', description: ['Describe your project, technologies used, and results here.'], technologies: [], url: '' };
         break;
       case 'certifications':
         newItem = { id: generateId('cert'), name: 'Certification Name', issuer: 'Issuing Organization', date: '2024', url: '', credentialId: '' };
@@ -350,6 +349,8 @@ const BlockControls: React.FC<BlockControlsProps> = ({ blockId, visible = false 
         padding: '4px 8px',
         boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
         border: '1px solid #333',
+        position: 'relative',
+        zIndex: 9999,
       }}
     >
       <button

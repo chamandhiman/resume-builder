@@ -53,7 +53,7 @@ const BLOCK_INSERT_OPTIONS: { label: string; type: ResumeBlockType; create: () =
   { label: 'Experience', type: 'experience', create: () => experienceBlock([{ id: '', company: 'Company Name', position: 'Job Title', location: 'City, State', startDate: '2024', endDate: 'Present', current: true, description: ['Describe your responsibilities, achievements, and impact here.'] }]) },
   { label: 'Education', type: 'education', create: () => educationBlock([{ id: '', institution: 'University Name', degree: 'Degree / Program', field: 'Field of Study', startDate: '2020', endDate: '2024', description: '' }]) },
   { label: 'Skills', type: 'skills', create: () => skillsBlock([{ id: '', name: 'React', level: 5 }, { id: '', name: 'TypeScript', level: 5 }, { id: '', name: 'JavaScript', level: 4 }, { id: '', name: 'Node.js', level: 4 }]) },
-  { label: 'Projects', type: 'projects', create: () => projectsBlock([{ id: '', name: 'Project Name', description: 'Describe your project, technologies used, and results here.', technologies: [], url: '' }]) },
+  { label: 'Projects', type: 'projects', create: () => projectsBlock([{ id: '', name: 'Project Name', description: ['Describe your project, technologies used, and results here.'], technologies: [], url: '' }]) },
   { label: 'Certifications', type: 'certifications', create: () => certificationsBlock([{ id: '', name: 'Certification Name', issuer: 'Issuing Organization', date: '2024', url: '', credentialId: '' }]) },
   { label: 'Languages', type: 'languages', create: () => languagesBlock([{ id: '', name: 'English', proficiency: 'Fluent' }, { id: '', name: 'Spanish', proficiency: 'Intermediate' }]) },
   { label: 'Custom Section', type: 'custom-section', create: () => customSectionBlock('New Section', [{ id: '', content: 'Add your content here.' }]) },
@@ -97,7 +97,17 @@ const getFieldNameFromNodeId = (nodeId: string): string | null => {
   return null;
 };
 
+import { getWidgetDefinition } from '../../config/widgetRegistry';
+
+// ... existing code ...
+
 const EditableBlock: React.FC<EditableBlockProps> = ({ block, onInsertBefore, onInsertAfter, isNew }) => {
+  // ... existing code ...
+
+  const def = getWidgetDefinition(block.type);
+  const variantId = (block as any).variant || (block.style as any)?.variant || def?.defaultVariant || '';
+  const variant = def?.variants.find((v) => v.id === variantId);
+  const hasBuiltInHeading = variant?.hasBuiltInHeading || false;
   const { deleteBlock, duplicateBlock, addBlockAfter, deleteItemFromBlock, duplicateItemInBlock, addItemToBlock, updateBlock, updateItemInBlock } = useResume();
   const { selectedNode, selectNode, clearSelection } = useEditor();
   const { activeDragId, setActiveDrag, insertionTargetId, insertionPosition, setInsertionTarget, clearInsertion } = useCanvasDnD();
@@ -207,7 +217,6 @@ const EditableBlock: React.FC<EditableBlockProps> = ({ block, onInsertBefore, on
   const handleBlockClick = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('button, input')) return;
     selectNode(`block-${block.id}`, block.type, block.id);
-    setInsertionTarget(block.id, 'after');
   };
 
   const [hovered, setHovered] = useState(false);

@@ -118,7 +118,7 @@ const BlockEditor: React.FC<BlockEditorProps> = ({ blocks, onChange }) => {
         block = skillsBlock([{ id: 'skill-' + Date.now(), name: '', level: 0 }]);
         break;
       case 'projects':
-        block = projectsBlock([{ id: 'proj-' + Date.now(), name: '', description: '', technologies: [], url: '' }]);
+        block = projectsBlock([{ id: 'proj-' + Date.now(), name: '', description: [''], technologies: [], url: '' }]);
         break;
       case 'certifications':
         block = certificationsBlock([{ id: 'cert-' + Date.now(), name: '', issuer: '', date: '', url: '' }]);

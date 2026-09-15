@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useMemo } from
 import { DndContext, DragEndEvent, DragStartEvent, PointerSensor, KeyboardSensor, useSensor, useSensors, closestCenter, DragOverlay } from '@dnd-kit/core';
 import { ResumeBlock, ResumeBlockType, generateId } from '../types';
 import { useResume } from '../hooks/useResume';
-import { headingBlock, paragraphBlock, bulletBlock, dividerBlock, spacerBlock, experienceBlock, educationBlock, skillsBlock, projectsBlock, certificationsBlock, languagesBlock, customSectionBlock, personalInfoBlock, profileBlock, contactBlock, profileImageBlock, socialLinksBlock, tableBlock } from '../services/resumeBlocks';
+import { headingBlock, paragraphBlock, bulletBlock, dividerBlock, spacerBlock, experienceBlock, educationBlock, skillsBlock, projectsBlock, certificationsBlock, languagesBlock, customSectionBlock, personalInfoBlock, profileBlock, contactBlock, profileImageBlock, socialLinksBlock, tableBlock, summaryBlock } from '../services/resumeBlocks';
 
 export type InsertionPosition = 'before' | 'after' | 'inside' | 'end';
 
@@ -18,7 +18,7 @@ export interface CanvasDnDContextValue extends CanvasDnDState {
   setActiveDrag: (id: string | null) => void;
   setDragOverCanvas: (over: boolean) => void;
   clearInsertion: () => void;
-  insertWidgetAt: (widgetType: string, targetBlockId: string | null, position: InsertionPosition, column?: 'left' | 'right') => void;
+  insertWidgetAt: (widgetType: string, targetBlockId: string | null, position: InsertionPosition, column?: 'left' | 'right', variantId?: string, newBlock?: ResumeBlock) => void;
 }
 
 const CanvasDnDContext = createContext<CanvasDnDContextValue | null>(null);
@@ -27,7 +27,7 @@ const inferColumnFromBlock = (block: ResumeBlock): 'left' | 'right' => {
   return block.layout?.column || 'right';
 };
 
-const createWidgetBlock = (type: string): ResumeBlock => {
+const createWidgetBlock = (type: string, variantId?: string): ResumeBlock => {
   switch (type) {
     case 'heading':
       return headingBlock('New Heading');
@@ -43,28 +43,52 @@ const createWidgetBlock = (type: string): ResumeBlock => {
       return spacerBlock(16);
     case 'table':
       return tableBlock();
-    case 'experience':
-      return experienceBlock([{ id: generateId('exp'), company: 'Company Name', position: 'Job Title', location: 'City, State', startDate: '2024', endDate: 'Present', current: true, description: ['Describe your responsibilities, achievements, and impact here.'] }]);
-    case 'education':
-      return educationBlock([{ id: generateId('edu'), institution: 'University Name', degree: 'Degree / Program', field: 'Field of Study', startDate: '2020', endDate: '2024', description: '' }]);
-    case 'skills':
-      return skillsBlock([{ id: generateId('skill'), name: 'Skill Name', level: 3 }]);
-    case 'projects':
-      return projectsBlock([{ id: generateId('proj'), name: 'Project Name', description: 'Describe your project, technologies used, and results here.', technologies: [], url: '' }]);
-    case 'certifications':
-      return certificationsBlock([{ id: generateId('cert'), name: 'Certification Name', issuer: 'Issuing Organization', date: '2024', url: '', credentialId: '' }]);
-    case 'languages':
-      return languagesBlock([{ id: generateId('lang'), name: 'Language', proficiency: 'Fluent' }]);
-    case 'profile':
-      return profileBlock({ fullName: 'Your Name', jobTitle: 'Job Title' });
-    case 'contact':
-      return contactBlock({ email: 'email@example.com', phone: '+1 (555) 123-4567', location: 'City, State' });
+    case 'experience': {
+      const b = experienceBlock([{ id: generateId('exp'), company: 'Company Name', position: 'Job Title', location: 'City, State', startDate: '2024', endDate: 'Present', current: true, description: ['Describe your responsibilities, achievements, and impact here.'] }]);
+      return variantId ? { ...b, style: { ...b.style, variant: variantId } } : b;
+    }
+    case 'education': {
+      const b = educationBlock([{ id: generateId('edu'), institution: 'University Name', degree: 'Degree / Program', field: 'Field of Study', startDate: '2020', endDate: '2024', description: '' }]);
+      return variantId ? { ...b, style: { ...b.style, variant: variantId } } : b;
+    }
+    case 'skills': {
+      const b = skillsBlock([{ id: generateId('skill'), name: 'Skill Name', level: 3 }]);
+      return variantId ? { ...b, style: { ...b.style, variant: variantId } } : b;
+    }
+    case 'projects': {
+      const b = projectsBlock([{ id: generateId('proj'), name: 'Project Name', description: ['Describe your project, technologies used, and results here.'], technologies: [], url: '' }]);
+      return variantId ? { ...b, style: { ...b.style, variant: variantId } } : b;
+    }
+    case 'certifications': {
+      const b = certificationsBlock([{ id: generateId('cert'), name: 'Certification Name', issuer: 'Issuing Organization', date: '2024', url: '', credentialId: '' }]);
+      return variantId ? { ...b, style: { ...b.style, variant: variantId } } : b;
+    }
+    case 'languages': {
+      const b = languagesBlock([{ id: generateId('lang'), name: 'Language', proficiency: 'Fluent' }]);
+      return variantId ? { ...b, style: { ...b.style, variant: variantId } } : b;
+    }
+    case 'profile': {
+      const b = profileBlock({ fullName: 'Your Name', jobTitle: 'Job Title' });
+      return variantId ? { ...b, style: { ...b.style, variant: variantId } } : b;
+    }
+    case 'contact': {
+      const b = contactBlock({ email: 'email@example.com', phone: '+1 (555) 123-4567', location: 'City, State' });
+      return variantId ? { ...b, style: { ...b.style, variant: variantId } } : b;
+    }
     case 'profile-image':
       return profileImageBlock({ photo: '' });
-    case 'social-links':
-      return socialLinksBlock({ linkedin: 'linkedin.com/in/username', github: 'github.com/username', website: 'yourwebsite.com' });
-    case 'personal-info':
-      return personalInfoBlock({ fullName: 'Your Name', jobTitle: 'Job Title', email: 'email@example.com', phone: '+1 (555) 123-4567', location: 'City, State', linkedin: '', github: '', website: '' });
+    case 'social-links': {
+      const b = socialLinksBlock({ linkedin: 'linkedin.com/in/username', github: 'github.com/username', website: 'yourwebsite.com' });
+      return variantId ? { ...b, style: { ...b.style, variant: variantId } } : b;
+    }
+    case 'personal-info': {
+      const b = personalInfoBlock({ fullName: 'Your Name', jobTitle: 'Job Title', email: 'email@example.com', phone: '+1 (555) 123-4567', location: 'City, State', linkedin: '', github: '', website: '' });
+      return variantId ? { ...b, style: { ...b.style, variant: variantId } } : b;
+    }
+    case 'summary': {
+      const b = summaryBlock('Professional Summary', 'Add your professional summary here.');
+      return variantId ? { ...b, style: { ...b.style, variant: variantId } } : b;
+    }
     case 'custom-section':
       return customSectionBlock('New Section', [{ id: generateId('item'), content: 'Add your content here.' }]);
     default:
@@ -102,29 +126,30 @@ export const CanvasDnDProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setInsertionPosition(null);
   }, []);
 
-  const insertWidgetAt = useCallback((widgetType: string, targetBlockId: string | null, position: InsertionPosition, column?: 'left' | 'right') => {
-    const newBlock = createWidgetBlock(widgetType);
+  const insertWidgetAt = useCallback((widgetType: string, targetBlockId: string | null, position: InsertionPosition, column?: 'left' | 'right', variantId?: string, newBlock?: ResumeBlock) => {
+    const block = newBlock || createWidgetBlock(widgetType, variantId);
 
     if (column) {
-      newBlock.layout = { column };
+      block.layout = { column };
     } else if (targetBlockId) {
       const targetBlock = resume.blocks.find((b) => b.id === targetBlockId);
       if (targetBlock) {
-        newBlock.layout = { column: inferColumnFromBlock(targetBlock) };
+        block.layout = { column: inferColumnFromBlock(targetBlock) };
       }
     }
 
     if (!targetBlockId) {
-      addBlockAfter('end', newBlock);
-      return;
+      addBlockAfter('end', block);
+      return block.id;
     }
     if (position === 'after') {
-      addBlockAfter(targetBlockId, newBlock);
+      addBlockAfter(targetBlockId, block);
     } else {
       const targetIndex = resume.blocks.findIndex((b) => b.id === targetBlockId);
       const prevBlock = targetIndex > 0 ? resume.blocks[targetIndex - 1] : null;
-      addBlockAfter(prevBlock ? prevBlock.id : 'start', newBlock);
+      addBlockAfter(prevBlock ? prevBlock.id : 'start', block);
     }
+    return block.id;
   }, [resume.blocks, addBlockAfter]);
 
   const handleDragStart = useCallback((event: DragStartEvent) => {
@@ -152,10 +177,12 @@ export const CanvasDnDProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const position: InsertionPosition = isBefore ? 'before' : 'after';
 
       if (activeId.startsWith('widget-')) {
-        const widgetType = activeId.slice(7);
+        const dragData = (active.data.current as any) || {};
+        const widgetType = dragData.widgetType;
+        const variantId = dragData.variantId;
         const targetBlock = resume.blocks.find((b) => b.id === targetBlockId);
         const column = targetBlock ? inferColumnFromBlock(targetBlock) : undefined;
-        insertWidgetAt(widgetType, targetBlockId, position, column);
+        insertWidgetAt(widgetType, targetBlockId, position, column, variantId);
       } else if (activeId !== overId) {
         const sourceBlockId = activeId;
         if (sourceBlockId === targetBlockId) return;
@@ -179,11 +206,13 @@ export const CanvasDnDProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     } else if (overId === 'left-column' || overId === 'right-column') {
       if (activeId.startsWith('widget-')) {
-        const widgetType = activeId.slice(7);
+        const dragData = (active.data.current as any) || {};
+        const widgetType = dragData.widgetType;
+        const variantId = dragData.variantId;
         const column = overId === 'left-column' ? 'left' : 'right';
         const columnBlocks = resume.blocks.filter((b) => inferColumnFromBlock(b) === column);
         const lastBlock = columnBlocks[columnBlocks.length - 1];
-        insertWidgetAt(widgetType, lastBlock?.id || null, 'after', column);
+        insertWidgetAt(widgetType, lastBlock?.id || null, 'after', column, variantId);
       } else {
         const sourceBlockId = activeId;
         const oldIndex = resume.blocks.findIndex((b) => b.id === sourceBlockId);
@@ -211,11 +240,13 @@ export const CanvasDnDProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     } else if (overId !== activeId) {
       if (activeId.startsWith('widget-')) {
-        const widgetType = activeId.slice(7);
+        const dragData = (active.data.current as any) || {};
+        const widgetType = dragData.widgetType;
+        const variantId = dragData.variantId;
         const targetBlock = resume.blocks.find((b) => b.id === overId);
         if (targetBlock) {
           const column = inferColumnFromBlock(targetBlock);
-          insertWidgetAt(widgetType, targetBlock.id, 'after', column);
+          insertWidgetAt(widgetType, targetBlock.id, 'after', column, variantId);
         }
       } else {
         const oldIndex = resume.blocks.findIndex((b) => b.id === activeId);

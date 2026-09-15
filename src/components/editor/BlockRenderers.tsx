@@ -6,6 +6,7 @@ import { useResume } from '../../hooks/useResume';
 import { useEditor, EditorSelectedNode } from '../../context/EditorContext';
 import { Copy, Plus, Linkedin, Github, Mail, Globe, Facebook, Instagram, Youtube, Twitter, Music2, MessageCircle, Send, FileText, Code2 } from 'lucide-react';
 import { SOCIAL_PLATFORMS, getSocialPlatform } from '../../config/socialPlatforms';
+import { getWidgetDefinition, getWidgetVariant, getDefaultVariant, toDescArray } from '../../config/widgetRegistry';
 
 const SOCIAL_ICONS = {
   Linkedin,
@@ -85,7 +86,7 @@ export const getBlockLabel = (type: string): string => {
   return labels[type] || type;
 };
 
-const Node: React.FC<{
+export const Node: React.FC<{
   nodeId: string;
   nodeType: string;
   parentBlockId: string;
@@ -115,8 +116,7 @@ const Node: React.FC<{
   };
 
   const isBlockLevel = ['heading', 'paragraph', 'summary', 'bullet-list', 'numbered-list', 'divider', 'spacer', 'experience', 'education', 'skills', 'projects', 'certifications', 'languages', 'custom-section', 'personal-info', 'profile', 'contact', 'profile-image', 'social-links', 'table'].includes(nodeType);
-  const isTitle = nodeType === 'block-title';
-  const showInlineControls = !isBlockLevel && !isTitle && (isSelected || selectedNode?.nodeId === nodeId) && (onDelete || onDuplicate || onAdd);
+  const showInlineControls = !isBlockLevel && (isSelected || selectedNode?.nodeId === nodeId) && (onDelete || onDuplicate || onAdd);
   const tooltip = deleteTooltip || (isBlockLevel ? `Delete ${getBlockLabel(nodeType)} block` : 'Delete selected element');
 
   return (
@@ -172,10 +172,35 @@ const Node: React.FC<{
   );
 };
 
+function getVariantId(block: ResumeBlock): string {
+  const raw = (block as any).variant || (block.style as any)?.variant || '';
+  return raw;
+}
+
+export const renderVariantBlock = (block: ResumeBlock, props: any): React.ReactNode => {
+  const variantId = getVariantId(block);
+  if (!variantId) return null;
+  const def = getWidgetDefinition(block.type);
+  if (!def) return null;
+  const variant = getWidgetVariant(block.type, variantId);
+  if (!variant || !variant.render) return null;
+  const VariantComponent = variant.render;
+  return <VariantComponent block={block} {...props} />;
+};
+
 export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
   const { updateBlock, updateBlockContent, addItemToBlock, updateItemInBlock, deleteItemFromBlock, deleteBlock, addBlockAfter, duplicateBlock, duplicateItemInBlock } = useResume();
   const { selectedNode, selectNode } = useEditor();
   const focusNewItem = useFocusNewItem();
+
+  const showPlatformPickerState = useState(false);
+  const showPlatformPicker = showPlatformPickerState[0];
+  const setShowPlatformPicker = showPlatformPickerState[1];
+  const pickerAboveState = useState(false);
+  const pickerAbove = pickerAboveState[0];
+  const setPickerAbove = pickerAboveState[1];
+  const pickerRef = useRef<HTMLDivElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
 
   const handleFieldClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -224,7 +249,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
         newItem = { id: generateId('skill'), name: 'Skill Name', level: 3 };
         break;
       case 'projects':
-        newItem = { id: generateId('proj'), name: 'Project Name', description: 'Describe your project, technologies used, and results here.', technologies: [], url: '' };
+        newItem = { id: generateId('proj'), name: 'Project Name', description: ['Describe your project, technologies used, and results here.'], technologies: [], url: '' };
         break;
       case 'certifications':
         newItem = { id: generateId('cert'), name: 'Certification Name', issuer: 'Issuing Organization', date: '2024', url: '', credentialId: '' };
@@ -245,6 +270,13 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
     const newItems = [...items, newItem];
     focusNewItem(block.id, newItems);
   };
+
+  const variantResult = renderVariantBlock(block, {
+    updateBlock, updateBlockContent, addItemToBlock, updateItemInBlock,
+    deleteItemFromBlock, deleteBlock, addBlockAfter, duplicateBlock,
+    duplicateItemInBlock, selectedNode, selectNode,
+  });
+  if (variantResult) return variantResult;
 
   switch (block.type) {
     case 'heading': {
@@ -592,6 +624,8 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
     case 'experience': {
       const items = Array.isArray(block.content) ? (block.content as any[]) : [];
       const title = (block as any).title || 'Experience';
+      const variant = (block.style as any)?.variant;
+      const isModern = variant === 'modern';
       return (
         <Node nodeId={`block-${block.id}`} nodeType="experience" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
@@ -600,37 +634,92 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 8px', outline: 'none', ...(block.style || {}) }}
+                style={{ fontSize: 16, fontWeight: '700', color: '#0f172a', margin: '0 0 10px', outline: 'none', ...(block.style || {}) }}
               />
             </Node>
-            {items.map((item, idx) => (
+            {isModern ? (
+              <div style={{ position: 'relative', paddingLeft: 18 }}>
+                <div style={{ position: 'absolute', left: 6, top: 6, bottom: 6, width: 1, background: '#e2e8f0' }} />
+                {items.map((item, idx) => (
+                  <Node key={item.id || idx} nodeId={`exp-item-${item.id}`} nodeType="experience-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 14, position: 'relative' }}>
+                    <div style={{ position: 'absolute', left: -15, top: 6, width: 10, height: 10, borderRadius: '50%', border: '2px solid #C9A961', background: '#fff' }} />
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                      <div style={{ flex: 1 }}>
+                        <Node nodeId={`exp-field-${item.id}-position`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'position')}>
+                          <EditableText value={item.position || ''} onChange={(v) => updateItemInBlock(block.id, idx, { ...item, position: v })} tag="div" style={{ fontSize: 13, fontWeight: 600, color: '#0f172a', outline: 'none' }} />
+                        </Node>
+                        <Node nodeId={`exp-field-${item.id}-company`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'company')}>
+                          <EditableText value={item.company || ''} onChange={(v) => updateItemInBlock(block.id, idx, { ...item, company: v })} tag="div" style={{ fontSize: 11.5, color: '#64748b', marginTop: 1, outline: 'none' }} />
+                        </Node>
+                        {item.location ? (
+                          <Node nodeId={`exp-field-${item.id}-location`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'location')}>
+                            <EditableText value={item.location} onChange={(v) => updateItemInBlock(block.id, idx, { ...item, location: v })} tag="div" style={{ fontSize: 11, color: '#94a3b8', marginTop: 1, outline: 'none' }} />
+                          </Node>
+                        ) : null}
+                      </div>
+                      {(item.startDate || item.endDate || item.current) && (
+                        <Node nodeId={`exp-field-${item.id}-dates`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={() => {
+                          const items = Array.isArray(block.content) ? block.content as any[] : [];
+                          if (idx >= 0 && idx < items.length) {
+                            updateItemInBlock(block.id, idx, { ...items[idx], startDate: '', endDate: '', current: false });
+                          }
+                        }}>
+                          <span style={{ fontSize: 11, color: '#64748b', fontWeight: 600, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <EditableText value={item.startDate} onChange={(v) => updateItemInBlock(block.id, idx, { ...item, startDate: v })} tag="span" style={{ fontSize: 11, color: '#64748b', fontWeight: 600, outline: 'none' }} />
+                            <span style={{ color: '#94a3b8' }}>–</span>
+                            {item.current ? (
+                              <EditableText value="Present" onChange={(v) => { const next = v.trim(); if (next && next.toLowerCase() !== 'present') { updateItemInBlock(block.id, idx, { ...item, current: false, endDate: next }); } else if (!next) { updateItemInBlock(block.id, idx, { ...item, current: false, endDate: '' }); } }} tag="span" style={{ fontSize: 11, color: '#64748b', fontWeight: 600, outline: 'none' }} />
+                            ) : (
+                              <EditableText value={item.endDate || ''} onChange={(v) => updateItemInBlock(block.id, idx, { ...item, endDate: v })} tag="span" style={{ fontSize: 11, color: '#64748b', fontWeight: 600, outline: 'none' }} />
+                            )}
+                            <input className="editor-only" type="checkbox" checked={!!item.current} onChange={(e) => updateItemInBlock(block.id, idx, { ...item, current: e.target.checked })} style={{ width: 12, height: 12, cursor: 'pointer' }} title="Currently working here" />
+                          </span>
+                        </Node>
+                      )}
+                    </div>
+                    <ul style={{ paddingLeft: 14, margin: '4px 0 0' }}>
+                      {toDescArray(item.description).map((desc: string, dIdx: number) => {
+                        const deleteBullet = () => {
+                          const itemIndex = items.findIndex((i: any) => i.id === item.id);
+                          if (itemIndex === -1) return;
+                          const currentItem = items[itemIndex];
+                          const newDesc = toDescArray(currentItem.description).filter((_: any, i: number) => i !== dIdx);
+                          updateItemInBlock(block.id, itemIndex, { ...currentItem, description: newDesc });
+                        };
+                        const duplicateBullet = () => {
+                          const itemIndex = items.findIndex((i: any) => i.id === item.id);
+                          if (itemIndex === -1) return;
+                          const currentItem = items[itemIndex];
+                          const desc = [...toDescArray(currentItem.description)];
+                          const newBullet = desc[dIdx] || '';
+                          desc.splice(dIdx + 1, 0, newBullet);
+                          updateItemInBlock(block.id, itemIndex, { ...currentItem, description: desc });
+                        };
+                        return (
+                          <Node key={dIdx} nodeId={`exp-bullet-${item.id}-${dIdx}`} nodeType="bullet-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteBullet} onDuplicate={duplicateBullet}>
+                            <li style={{ fontSize: 11.5, color: '#334155', marginBottom: 0, paddingRight: 8, lineHeight: 1.55 }}>
+                              <EditableText value={desc} onChange={(v) => { const newDesc = [...toDescArray(item.description)]; newDesc[dIdx] = v; updateItemInBlock(block.id, idx, { ...item, description: newDesc }); }} tag="span" style={{ fontSize: 11.5, color: '#334155', outline: 'none' }} />
+                            </li>
+                          </Node>
+                        );
+                      })}
+                    </ul>
+                  </Node>
+                ))}
+              </div>
+            ) : items.map((item, idx) => (
               <Node key={item.id || idx} nodeId={`exp-item-${item.id}`} nodeType="experience-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 8, paddingLeft: 0 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 0 }}>
                   <div style={{ flex: 1 }}>
                      <Node nodeId={`exp-field-${item.id}-position`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'position')}>
-                      <EditableText
-                        value={item.position || ''}
-                        onChange={(v) => updateItemInBlock(block.id, idx, { ...item, position: v })}
-                        tag="div"
-                        style={{ fontSize: 13, fontWeight: '600', color: '#111', outline: 'none' }}
-                      />
+                      <EditableText value={item.position || ''} onChange={(v) => updateItemInBlock(block.id, idx, { ...item, position: v })} tag="div" style={{ fontSize: 13, fontWeight: '600', color: '#111', outline: 'none' }} />
                     </Node>
                      <Node nodeId={`exp-field-${item.id}-company`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'company')}>
-                      <EditableText
-                        value={item.company || ''}
-                        onChange={(v) => updateItemInBlock(block.id, idx, { ...item, company: v })}
-                        tag="div"
-                        style={{ fontSize: 12, color: '#555', marginTop: 1, outline: 'none' }}
-                      />
+                      <EditableText value={item.company || ''} onChange={(v) => updateItemInBlock(block.id, idx, { ...item, company: v })} tag="div" style={{ fontSize: 12, color: '#555', marginTop: 1, outline: 'none' }} />
                     </Node>
                     {item.location ? (
                        <Node nodeId={`exp-field-${item.id}-location`} nodeType="experience-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'location')}>
-                        <EditableText
-                          value={item.location}
-                          onChange={(v) => updateItemInBlock(block.id, idx, { ...item, location: v })}
-                          tag="div"
-                          style={{ fontSize: 12, color: '#888', marginTop: 1, outline: 'none' }}
-                        />
+                        <EditableText value={item.location} onChange={(v) => updateItemInBlock(block.id, idx, { ...item, location: v })} tag="div" style={{ fontSize: 12, color: '#888', marginTop: 1, outline: 'none' }} />
                       </Node>
                     ) : null}
                   </div>
@@ -642,78 +731,40 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                     }
                   }}>
                     <span style={{ fontSize: 12, color: '#6366F1', fontWeight: '600', whiteSpace: 'nowrap', marginLeft: 8, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      <EditableText
-                        value={item.startDate}
-                        onChange={(v) => updateItemInBlock(block.id, idx, { ...item, startDate: v })}
-                        tag="span"
-                        style={{ fontSize: 12, color: '#6366F1', fontWeight: '600', outline: 'none' }}
-                      />
+                      <EditableText value={item.startDate} onChange={(v) => updateItemInBlock(block.id, idx, { ...item, startDate: v })} tag="span" style={{ fontSize: 12, color: '#6366F1', fontWeight: '600', outline: 'none' }} />
                       <span style={{ color: '#6366F1' }}>–</span>
                       {item.current ? (
-                        <EditableText
-                          value="Present"
-                          onChange={(v) => {
-                            const next = v.trim();
-                            if (next && next.toLowerCase() !== 'present') {
-                              updateItemInBlock(block.id, idx, { ...item, current: false, endDate: next });
-                            } else if (!next) {
-                              updateItemInBlock(block.id, idx, { ...item, current: false, endDate: '' });
-                            }
-                          }}
-                          tag="span"
-                          style={{ fontSize: 12, color: '#6366F1', fontWeight: '600', outline: 'none' }}
-                        />
+                        <EditableText value="Present" onChange={(v) => { const next = v.trim(); if (next && next.toLowerCase() !== 'present') { updateItemInBlock(block.id, idx, { ...item, current: false, endDate: next }); } else if (!next) { updateItemInBlock(block.id, idx, { ...item, current: false, endDate: '' }); } }} tag="span" style={{ fontSize: 12, color: '#6366F1', fontWeight: '600', outline: 'none' }} />
                       ) : (
-                        <EditableText
-                          value={item.endDate || ''}
-                          onChange={(v) => updateItemInBlock(block.id, idx, { ...item, endDate: v })}
-                          tag="span"
-                          style={{ fontSize: 12, color: '#6366F1', fontWeight: '600', outline: 'none' }}
-                        />
+                        <EditableText value={item.endDate || ''} onChange={(v) => updateItemInBlock(block.id, idx, { ...item, endDate: v })} tag="span" style={{ fontSize: 12, color: '#6366F1', fontWeight: '600', outline: 'none' }} />
                       )}
-                      <input
-                        className="editor-only"
-                        type="checkbox"
-                        checked={!!item.current}
-                        onChange={(e) => updateItemInBlock(block.id, idx, { ...item, current: e.target.checked })}
-                        style={{ width: 12, height: 12, cursor: 'pointer' }}
-                        title="Currently working here"
-                      />
+                      <input className="editor-only" type="checkbox" checked={!!item.current} onChange={(e) => updateItemInBlock(block.id, idx, { ...item, current: e.target.checked })} style={{ width: 12, height: 12, cursor: 'pointer' }} title="Currently working here" />
                     </span>
                   </Node>
                   )}
                 </div>
                 <ul style={{ paddingLeft: 14, margin: 0 }}>
-                   {(item.description || []).map((desc: string, dIdx: number) => {
-                     const deleteBullet = () => {
-                       const itemIndex = items.findIndex((i: any) => i.id === item.id);
-                       if (itemIndex === -1) return;
-                       const currentItem = items[itemIndex];
-                       const newDesc = (currentItem.description || []).filter((_: any, i: number) => i !== dIdx);
-                       updateItemInBlock(block.id, itemIndex, { ...currentItem, description: newDesc });
-                 };
-                     const duplicateBullet = () => {
-                       const itemIndex = items.findIndex((i: any) => i.id === item.id);
-                       if (itemIndex === -1) return;
-                       const currentItem = items[itemIndex];
-                       const desc = [...(currentItem.description || [])];
-                       const newBullet = desc[dIdx] || '';
-                       desc.splice(dIdx + 1, 0, newBullet);
-                       updateItemInBlock(block.id, itemIndex, { ...currentItem, description: desc });
-                     };
-                      return (
-                        <Node key={dIdx} nodeId={`exp-bullet-${item.id}-${dIdx}`} nodeType="bullet-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteBullet} onDuplicate={duplicateBullet}>
+                    {toDescArray(item.description).map((desc: string, dIdx: number) => {
+                    const deleteBullet = () => {
+                      const itemIndex = items.findIndex((i: any) => i.id === item.id);
+                      if (itemIndex === -1) return;
+                      const currentItem = items[itemIndex];
+                      const newDesc = toDescArray(currentItem.description).filter((_: any, i: number) => i !== dIdx);
+                      updateItemInBlock(block.id, itemIndex, { ...currentItem, description: newDesc });
+                  };
+                    const duplicateBullet = () => {
+                      const itemIndex = items.findIndex((i: any) => i.id === item.id);
+                      if (itemIndex === -1) return;
+                      const currentItem = items[itemIndex];
+                      const desc = [...toDescArray(currentItem.description)];
+                      const newBullet = desc[dIdx] || '';
+                      desc.splice(dIdx + 1, 0, newBullet);
+                      updateItemInBlock(block.id, itemIndex, { ...currentItem, description: desc });
+                    };
+                    return (
+                      <Node key={dIdx} nodeId={`exp-bullet-${item.id}-${dIdx}`} nodeType="bullet-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteBullet} onDuplicate={duplicateBullet}>
                          <li style={{ fontSize: 12, color: '#333', marginBottom: 0, paddingRight: 8 }}>
-                          <EditableText
-                            value={desc}
-                            onChange={(v) => {
-                              const newDesc = [...(item.description || [])];
-                              newDesc[dIdx] = v;
-                              updateItemInBlock(block.id, idx, { ...item, description: newDesc });
-                            }}
-                            tag="span"
-                            style={{ fontSize: 12, color: '#333', outline: 'none' }}
-                          />
+                          <EditableText value={desc} onChange={(v) => { const newDesc = [...toDescArray(item.description)]; newDesc[dIdx] = v; updateItemInBlock(block.id, idx, { ...item, description: newDesc }); }} tag="span" style={{ fontSize: 12, color: '#333', outline: 'none' }} />
                         </li>
                       </Node>
                     );
@@ -742,6 +793,8 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
     case 'education': {
       const items = Array.isArray(block.content) ? (block.content as any[]) : [];
       const title = (block as any).title || 'Education';
+      const variant = (block.style as any)?.variant;
+      const isModern = variant === 'modern';
       return (
         <Node nodeId={`block-${block.id}`} nodeType="education" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
@@ -750,7 +803,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 8px', outline: 'none', ...(block.style || {}) }}
+                style={{ fontSize: 16, fontWeight: '700', color: '#0f172a', margin: '0 0 10px', outline: 'none', ...(block.style || {}) }}
               />
             </Node>
             {items.map((item, idx) => (
@@ -832,7 +885,9 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
     case 'skills': {
       const items = Array.isArray(block.content) ? (block.content as any[]) : [];
       const title = (block as any).title || 'Skills';
-      const isEuropean = (block.style as any)?.variant === 'european';
+      const variant = (block.style as any)?.variant;
+      const isEuropean = variant === 'european';
+      const isModern = variant === 'modern';
       return (
         <Node nodeId={`block-${block.id}`} nodeType="skills" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
@@ -841,10 +896,25 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 8px', outline: 'none', ...(block.style || {}) }}
+                style={{ fontSize: 16, fontWeight: '700', color: '#0f172a', margin: '0 0 10px', outline: 'none', ...(block.style || {}) }}
               />
             </Node>
-            {isEuropean ? (
+            {isModern ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px 18px' }}>
+                {items.map((item, idx) => {
+                  const level = item.level ?? 3;
+                  const pct = Math.round((level / 5) * 100);
+                  return (
+                    <Node key={item.id || idx} nodeId={`skill-${item.id}`} nodeType="skill-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <EditableText value={item.name || ''} onChange={(v) => updateItemInBlock(block.id, idx, { ...item, name: v })} tag="div" style={{ fontSize: 11.5, color: '#0f172a', fontWeight: 500, outline: 'none', flex: 1 }} />
+                      <div style={{ width: 72, height: 6, borderRadius: 999, background: '#e2e8f0', overflow: 'hidden' }}>
+                        <div style={{ width: `${pct}%`, height: '100%', borderRadius: 999, background: '#C9A961' }} />
+                      </div>
+                    </Node>
+                  );
+                })}
+              </div>
+            ) : isEuropean ? (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {items.map((item, idx) => (
                   <Node key={item.id || idx} nodeId={`skill-${item.id}`} nodeType="skill-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 999, padding: '4px 9px', background: '#e8f3fc', color: '#164d86', fontSize: 12, fontWeight: 600 }}>
@@ -891,6 +961,8 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
     case 'projects': {
       const items = Array.isArray(block.content) ? (block.content as any[]) : [];
       const title = (block as any).title || 'Projects';
+      const variant = (block.style as any)?.variant;
+      const isModern = variant === 'modern';
       return (
         <Node nodeId={`block-${block.id}`} nodeType="projects" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
@@ -899,10 +971,37 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 8px', outline: 'none', ...(block.style || {}) }}
+                style={{ fontSize: 16, fontWeight: '700', color: '#0f172a', margin: '0 0 10px', outline: 'none', ...(block.style || {}) }}
               />
             </Node>
-            {items.map((item, idx) => (
+            {isModern ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {items.map((item, idx) => (
+                  <Node key={item.id || idx} nodeId={`proj-item-${item.id}`} nodeType="project-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ display: 'grid', gridTemplateColumns: '1fr 2fr auto', gap: '0 12px', alignItems: 'start' }}>
+                    <div>
+                      <Node nodeId={`proj-field-${item.id}-name`} nodeType="project-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'name')}>
+                        <EditableText value={item.name || ''} onChange={(v) => updateItemInBlock(block.id, idx, { ...item, name: v })} tag="div" style={{ fontSize: 13, fontWeight: 600, color: '#0f172a', outline: 'none' }} />
+                      </Node>
+                      {item.technologies && item.technologies.length > 0 ? (
+                        <div style={{ fontSize: 10.5, color: '#64748b', marginTop: 2 }}>{item.technologies.join(', ')}</div>
+                      ) : null}
+                    </div>
+                    <div>
+                      <ul style={{ paddingLeft: 0, margin: 0 }}>
+                      {toDescArray(item.description).map((desc: string, dIdx: number) => (
+                        <Node key={dIdx} nodeId={`proj-desc-${item.id}-${dIdx}`} nodeType="project-description" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={() => updateItemInBlock(block.id, idx, { ...item, description: '' })}>
+                          <li style={{ fontSize: 11.5, color: '#334155', marginBottom: 0, lineHeight: 1.55 }}>
+                            <EditableText value={desc} onChange={(v) => { const newDesc = [...toDescArray(item.description)]; newDesc[dIdx] = v; updateItemInBlock(block.id, idx, { ...item, description: newDesc }); }} tag="span" style={{ fontSize: 11.5, color: '#334155', outline: 'none' }} />
+                          </li>
+                        </Node>
+                      ))}
+                      </ul>
+                    </div>
+                    <div style={{ fontSize: 13, color: '#64748b' }}>↗</div>
+                  </Node>
+                ))}
+              </div>
+            ) : items.map((item, idx) => (
               <Node key={item.id || idx} nodeId={`proj-item-${item.id}`} nodeType="project-item" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={deleteItem(idx)} onDuplicate={duplicateItem(idx)} style={{ marginBottom: 0, position: 'relative' }}>
                 <Node nodeId={`proj-field-${item.id}-name`} nodeType="project-field" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={clearItemField(idx, 'name')}>
                   <EditableText
@@ -923,15 +1022,15 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                   </Node>
                 ) : null}
                 <ul style={{ paddingLeft: 0, margin: '3px 0 0' }}>
-                  {(item.description ? [item.description] : []).map((desc: string, dIdx: number) => (
+                  {toDescArray(item.description).map((desc: string, dIdx: number) => (
                     <Node key={dIdx} nodeId={`proj-desc-${item.id}-${dIdx}`} nodeType="project-description" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode} onDelete={() => updateItemInBlock(block.id, idx, { ...item, description: '' })}>
                       <li style={{ fontSize: 12, color: '#333', marginBottom: 0 }}>
                         <EditableText
                           value={desc}
                           onChange={(v) => {
-                            const newDesc = [...(item.description ? [item.description] : [])];
+                            const newDesc = [...toDescArray(item.description)];
                             newDesc[dIdx] = v;
-                            updateItemInBlock(block.id, idx, { ...item, description: newDesc[0] });
+                            updateItemInBlock(block.id, idx, { ...item, description: newDesc });
                           }}
                           tag="span"
                           style={{ fontSize: 12, color: '#333', outline: 'none' }}
@@ -945,7 +1044,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
             <button className="editor-only"
               type="button"
               onClick={() => {
-                const newItem = { id: generateId('proj'), name: 'Project Name', description: 'Describe your project, technologies used, and results here.', technologies: [], url: '' };
+                const newItem = { id: generateId('proj'), name: 'Project Name', description: ['Describe your project, technologies used, and results here.'], technologies: [], url: '' };
                 addItemToBlock(block.id, newItem);
                 const newItems = [...items, newItem];
                 focusNewItem(block.id, newItems);
@@ -963,6 +1062,8 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
     case 'certifications': {
       const items = Array.isArray(block.content) ? (block.content as any[]) : [];
       const title = (block as any).title || 'Certifications';
+      const variant = (block.style as any)?.variant;
+      const isModern = variant === 'modern';
       return (
         <Node nodeId={`block-${block.id}`} nodeType="certifications" parentBlockId={block.id} selectedNode={selectedNode} onSelect={selectNode}>
           <div>
@@ -971,7 +1072,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
                 value={title}
                 onChange={(v) => updateBlock(block.id, { ...(block as any), title: v })}
                 tag="h3"
-                style={{ fontSize: 16, fontWeight: '700', color: '#1a1a1a', margin: '0 0 8px', outline: 'none' }}
+                style={{ fontSize: 16, fontWeight: '700', color: '#0f172a', margin: '0 0 10px', outline: 'none', ...(block.style || {}) }}
               />
             </Node>
             {items.map((item, idx) => (
@@ -1241,11 +1342,6 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
     case 'social-links': {
       const items = Array.isArray(block.content) ? block.content : [];
       const title = (block as any).title || 'Social Links';
-      const [showPlatformPicker, setShowPlatformPicker] = useState(false);
-      const [pickerAbove, setPickerAbove] = useState(false);
-      const pickerRef = useRef<HTMLDivElement | null>(null);
-      const buttonRef = useRef<HTMLButtonElement | null>(null);
-
       const handleAdd = (platformId: string) => {
         const platform = getSocialPlatform(platformId);
         if (!platform) return;
@@ -1640,6 +1736,42 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
           </Node>
         );
       }
-     return <div style={{ fontSize: 12, color: '#999', padding: 8 }}>Unsupported block type: {(block as any).type}</div>;
-  }
+      return <div style={{ fontSize: 12, color: '#999', padding: 8 }}>Unsupported block type: {(block as any).type}</div>;
+    }
+  };
+
+interface VariantSwitcherProps {
+  block: ResumeBlock;
+  onVariantChange: (variantId: string) => void;
+}
+
+export const VariantSwitcher: React.FC<VariantSwitcherProps> = ({ block, onVariantChange }) => {
+  const def = getWidgetDefinition(block.type);
+  if (!def || def.variants.length <= 1) return null;
+  const currentVariant = (block as any).variant || (block.style as any)?.variant || def.defaultVariant;
+  return (
+    <select
+      value={currentVariant}
+      onChange={(e) => onVariantChange(e.target.value)}
+      onMouseDown={(e) => e.stopPropagation()}
+      style={{
+        background: '#111',
+        border: '1px solid #333',
+        color: '#DFFF00',
+        borderRadius: 4,
+        padding: '3px 6px',
+        fontSize: 11,
+        cursor: 'pointer',
+        fontFamily: 'var(--font-sans)',
+        fontWeight: 600,
+        outline: 'none',
+      }}
+      title="Change block variant"
+    >
+      {def.variants.map((v) => (
+        <option key={v.id} value={v.id}>{v.name}</option>
+      ))}
+    </select>
+  );
 };
+

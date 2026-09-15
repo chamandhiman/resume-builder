@@ -301,7 +301,7 @@ export const ResumeProvider: React.FC<Props> = ({ children }) => {
       projects: [...prev.projects, {
         id: generateId('proj'),
         name: '',
-        description: '',
+        description: [''],
         technologies: [],
         url: '',
       }],
@@ -563,7 +563,10 @@ export const ResumeProvider: React.FC<Props> = ({ children }) => {
       if (!block || !Array.isArray(block.content) || itemIndex < 0 || itemIndex >= block.content.length) return prev;
       const items = [...(block.content as unknown[])];
       const source = items[itemIndex];
-      const clone = { ...(source as Record<string, unknown>), id: generateId('dup') };
+      const content = typeof source === 'object' && source !== null ? JSON.parse(JSON.stringify(source)) : source;
+      const clone = typeof content === 'object' && content !== null
+        ? { ...(content as Record<string, unknown>), id: generateId('dup') }
+        : { value: content, id: generateId('dup') };
       items.splice(itemIndex + 1, 0, clone);
       return {
         ...prev,

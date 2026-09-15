@@ -101,14 +101,14 @@ export const defaultResumeData: ResumeData = {
     {
       id: 'proj-1',
       name: 'E-Commerce Platform',
-      description: 'Full-stack e-commerce solution with payment processing and inventory management',
+      description: ['Full-stack e-commerce solution with payment processing and inventory management'],
       technologies: ['React', 'TypeScript', 'Node.js', 'MongoDB'],
       url: 'github.com/johndoe/ecommerce',
     },
     {
       id: 'proj-2',
       name: 'Task Management App',
-      description: 'Collaborative project management tool with real-time updates',
+      description: ['Collaborative project management tool with real-time updates'],
       technologies: ['Next.js', 'PostgreSQL', 'Tailwind CSS'],
       url: 'github.com/johndoe/taskapp',
     },

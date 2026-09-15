@@ -346,20 +346,20 @@ function extractProjects(text: string, sections: Record<string, number[]>): Proj
   let current: Partial<Project> | null = null;
   let bulletBuffer: string[] = [];
 
-  const flushCurrent = () => {
-    if (!current) return;
-    if (current.name || current.description) {
-      projects.push({
-        id: generateId('proj'),
-        name: current.name || 'Project',
-        description: bulletBuffer.length > 0 ? bulletBuffer.join(' ') : current.description || '',
-        technologies: current.technologies || [],
-        url: current.url || '',
-      });
-    }
-    current = null;
-    bulletBuffer = [];
-  };
+   const flushCurrent = () => {
+     if (!current) return;
+     if (current.name || current.description) {
+       projects.push({
+         id: generateId('proj'),
+         name: current.name || 'Project',
+         description: bulletBuffer.length > 0 ? bulletBuffer : (current.description?.length ? current.description : []),
+         technologies: current.technologies || [],
+         url: current.url || '',
+       });
+     }
+     current = null;
+     bulletBuffer = [];
+   };
 
   for (const line of lines) {
     const isBullet = BULLET_PREFIXES.some((p) => line.startsWith(p));
@@ -371,7 +371,7 @@ function extractProjects(text: string, sections: Record<string, number[]>): Proj
 
     if (line.length > 0 && line.length < 100) {
       flushCurrent();
-      current = { name: line, description: '', technologies: [], url: '' };
+      current = { name: line, description: [], technologies: [], url: '' };
     }
   }
 

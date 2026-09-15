@@ -1,0 +1,1 @@
+export { getAllWidgetDefinitions, getWidgetDefinition, getWidgetVariant, getDefaultVariant, getAllWidgetCategories, type WidgetVariant, type WidgetVariantRenderProps, type WidgetDefinition, type WidgetCategory } from '../../../config/widgetRegistry';

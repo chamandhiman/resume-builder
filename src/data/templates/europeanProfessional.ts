@@ -25,7 +25,7 @@ const sourceResume: ResumeData = {
   ],
   skills: ['JavaScript', 'TypeScript', 'React', 'Node.js', 'Python', 'AWS', 'Docker', 'PostgreSQL', 'Git', 'CI/CD'].map((name, index) => ({ id: `european-skill-${index}`, name, level: 5 })),
   languages: [{ id: 'european-lang-1', name: 'English', proficiency: 'Native' }, { id: 'european-lang-2', name: 'Spanish', proficiency: 'Professional' }, { id: 'european-lang-3', name: 'German', proficiency: 'Basic' }],
-  projects: [{ id: 'european-project-1', name: 'Developer Analytics Platform', description: 'Built an internal analytics platform used by 200+ engineers.', technologies: [], url: '' }, { id: 'european-project-2', name: 'Open Source UI Framework', description: 'Created reusable React components used by multiple teams.', technologies: [], url: '' }],
+  projects: [{ id: 'european-project-1', name: 'Developer Analytics Platform', description: ['Built an internal analytics platform used by 200+ engineers.'], technologies: [], url: '' }, { id: 'european-project-2', name: 'Open Source UI Framework', description: ['Created reusable React components used by multiple teams.'], technologies: [], url: '' }],
   certifications: [], customSections: [], blocks: [], sections, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
 };
 

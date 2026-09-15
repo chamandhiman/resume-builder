@@ -420,7 +420,15 @@ export function duplicateBlock(blocks: ResumeBlock[], id: string): ResumeBlock[]
   const idx = blocks.findIndex((b) => b.id === id);
   if (idx === -1) return blocks;
   const next = [...blocks];
-  const cloned = { ...next[idx], id: generateId('blk') };
+  const source = next[idx];
+  const content = typeof source.content === 'object' && source.content !== null
+    ? JSON.parse(JSON.stringify(source.content))
+    : source.content;
+  const cloned: ResumeBlock = {
+    ...source,
+    id: generateId('blk'),
+    content,
+  };
   next.splice(idx + 1, 0, cloned);
   return next;
 }

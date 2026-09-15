@@ -9,13 +9,12 @@ import Drawer from './components/layout/Drawer';
 import WidgetPanel from './components/editor/WidgetPanel';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import AuthModal from './components/auth/AuthModal';
-import { ResumeData } from './types';
+import { ResumeData, ResumeBlock } from './types';
 import { resumeStorage } from './services/resumeStorage';
 import { paragraphBlock } from './services/resumeBlocks';
 import { cloudResumeService } from './services/cloudResumeService';
 import { coverLetterStorage } from './services/coverLetterStorage';
 import { cloudCoverLetterService } from './services/cloudCoverLetterService';
-import { jobTrackerStorage } from './services/jobTrackerStorage';
 import { cloudJobTrackerService } from './services/cloudJobTrackerService';
 import { ResumeProvider } from './context/ResumeProvider';
 import { CanvasDnDProvider } from './context/CanvasDnDContext';
@@ -28,6 +27,7 @@ import MyDownloads from './pages/MyDownloads';
 import Templates from './pages/Templates';
 import Categories from './pages/Categories';
 import CoverLetters from './pages/CoverLetters';
+import { paginateResumeBlocks } from './utils/resumePagination';
 import JobTracker from './pages/JobTracker';
 import { templateRegistry, getFreeTemplates, getTemplateById } from './data/templates/templateRegistry';
 import ErrorBoundary from './components/common/ErrorBoundary';
@@ -455,48 +455,48 @@ const EditorInner: React.FC<EditorProps> = ({ drawerOpen, onToggleDrawer, page, 
                         Start from Blank
                       </button>
                     </div>
-                   ) : (
-                     <div ref={resumeRef} className="resume-a4">
-                      {resume && resume.blocks ? (
-                        <ErrorBoundary
-                          fallback={
-                            <div style={{ padding: 24, textAlign: 'center', color: '#666' }}>
-                              <p style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>This section could not be rendered.</p>
-                              <button
-                                onClick={() => window.location.reload()}
-                                style={{
-                                  padding: '6px 12px',
-                                  borderRadius: 4,
-                                  border: '1px solid #6366F1',
-                                  background: '#6366F1',
-                                  color: '#fff',
-                                  cursor: 'pointer',
-                                  fontSize: 12,
-                                }}
-                              >
-                                Retry
-                              </button>
-                            </div>
-                          }
-                        >
-                          {resume.blocks.length === 0 ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '800px', background: '#fff' }}>
-                              <p style={{ fontSize: '14px', color: '#666', marginBottom: '16px' }}>No blocks yet. Add your first block to begin.</p>
-                              <button className="btn btn-primary" onClick={() => addBlockAfter('start', paragraphBlock('Click to edit...'))}>
-                                + Add Block
-                              </button>
-                            </div>
-                          ) : (
-                            <TemplateRenderer templateId={resume.templateId} resume={resume} />
-                          )}
-                        </ErrorBoundary>
-                      ) : (
-                        <div style={{ padding: 24, textAlign: 'center', color: '#666' }}>
-                          <p>Loading resume...</p>
-                        </div>
-                      )}
-                    </div>
-                  )}
+                    ) : (
+                      <div ref={resumeRef} className="resume-a4">
+                       {resume && resume.blocks ? (
+                         <ErrorBoundary
+                           fallback={
+                             <div style={{ padding: 24, textAlign: 'center', color: '#666' }}>
+                               <p style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>This section could not be rendered.</p>
+                               <button
+                                 onClick={() => window.location.reload()}
+                                 style={{
+                                   padding: '6px 12px',
+                                   borderRadius: 4,
+                                   border: '1px solid #6366F1',
+                                   background: '#6366F1',
+                                   color: '#fff',
+                                   cursor: 'pointer',
+                                   fontSize: 12,
+                                 }}
+                               >
+                                 Retry
+                               </button>
+                             </div>
+                           }
+                         >
+                           {resume.blocks.length === 0 ? (
+                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '800px', background: '#fff' }}>
+                               <p style={{ fontSize: '14px', color: '#666', marginBottom: '16px' }}>No blocks yet. Add your first block to begin.</p>
+                               <button className="btn btn-primary" onClick={() => addBlockAfter('start', paragraphBlock('Click to edit...'))}>
+                                 + Add Block
+                               </button>
+                             </div>
+                           ) : (
+                             <ResumePaginator resume={resume} />
+                           )}
+                         </ErrorBoundary>
+                       ) : (
+                         <div style={{ padding: 24, textAlign: 'center', color: '#666' }}>
+                           <p>Loading resume...</p>
+                         </div>
+                       )}
+                     </div>
+                   )}
                 </div>
               </div>
             </div>
@@ -539,6 +539,35 @@ const EditorInner: React.FC<EditorProps> = ({ drawerOpen, onToggleDrawer, page, 
         </div>
       )}
     </>
+  );
+};
+
+const ResumePaginator: React.FC<{ resume: ResumeData }> = ({ resume }) => {
+  const { pages, pageBreakIndices } = useMemo(() => paginateResumeBlocks(resume.blocks || []), [resume.blocks]);
+
+  if (pages.length <= 1) {
+    return <TemplateRenderer templateId={resume.templateId} resume={resume} />;
+  }
+
+  return (
+    <div className="resume-paginated-document">
+      {pages.map((pageBlocks, index) => (
+        <div key={index} className="resume-paginated-page">
+          <div className="resume-a4">
+            <TemplateRenderer templateId={resume.templateId} resume={{ ...resume, blocks: pageBlocks }} />
+          </div>
+          {index < pages.length - 1 && (
+            <div className="resume-page-break">
+              <div className="resume-page-break-line" />
+              <div className="resume-page-break-label">
+                Page {index + 1} ends · Page {index + 2} begins
+              </div>
+              <div className="resume-page-break-line" />
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
   );
 };
 

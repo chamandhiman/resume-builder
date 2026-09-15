@@ -15,16 +15,16 @@ const InsertionDropZone: React.FC<InsertionDropZoneProps> = ({ id, isActive, cla
       ref={setNodeRef}
       className={`editor-only ${className || ''}`}
       style={{
-        height: isOver || isActive ? 24 : 4,
+        height: isOver ? 24 : 4,
         transition: 'height 150ms ease, background 150ms ease, border-color 150ms ease',
-        background: isOver || isActive ? 'rgba(99,102,241,0.08)' : 'transparent',
-        borderTop: isOver || isActive ? '2px solid #6366F1' : '2px solid transparent',
+        background: isOver ? 'rgba(99,102,241,0.08)' : 'transparent',
+        borderTop: isOver ? '2px solid #6366F1' : '2px solid transparent',
         borderRadius: 2,
         cursor: 'copy',
         position: 'relative',
       }}
     >
-      {(isOver || isActive) && (
+      {isOver && (
         <div
           style={{
             position: 'absolute',
@@ -40,7 +40,7 @@ const InsertionDropZone: React.FC<InsertionDropZoneProps> = ({ id, isActive, cla
             pointerEvents: 'none',
           }}
         >
-          {isActive ? 'INSERT HERE' : 'INSERT HERE'}
+          INSERT HERE
         </div>
       )}
     </div>

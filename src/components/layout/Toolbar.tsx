@@ -44,7 +44,6 @@ function getFontSizeValue(block?: { style?: Record<string, string | number> }): 
 
 const TEXT_COLORS = [
   { label: 'Default / Inherit', value: 'inherit' },
-  { label: 'Black', value: '#000000' },
   { label: 'Neon Yellow', value: '#E8FF5A' },
   { label: 'Blue', value: '#3B82F6' },
   { label: 'Purple', value: '#8B5CF6' },
@@ -619,8 +618,8 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
       className="toolbar"
       onMouseEnter={clearHideTimer}
       onMouseLeave={(e) => {
-        const related = e.relatedTarget as Node | null;
-        if (related && (
+        const related = e.relatedTarget;
+        if (related instanceof Node && (
           (colorPickerRef.current && colorPickerRef.current.contains(related)) ||
           (textStyleDropdownRef.current && textStyleDropdownRef.current.contains(related)) ||
           (downloadDropdownRef.current && downloadDropdownRef.current.contains(related))
@@ -718,8 +717,8 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
             onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); handleColorToggle(); }}
             onMouseEnter={() => clearHideTimer()}
             onMouseLeave={(e) => {
-              const related = e.relatedTarget as Node | null;
-              if (related && colorPickerRef.current && colorPickerRef.current.contains(related)) return;
+              const related = e.relatedTarget;
+              if (related instanceof Node && colorPickerRef.current && colorPickerRef.current.contains(related)) return;
               if (showColorPicker) scheduleHideColorPicker();
             }}
             title="Text color"
@@ -776,8 +775,8 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
             }}
             onMouseEnter={() => clearHideTimer()}
             onMouseLeave={(e) => {
-              const related = e.relatedTarget as Node | null;
-              if (related && textStyleDropdownRef.current && textStyleDropdownRef.current.contains(related)) return;
+              const related = e.relatedTarget;
+              if (related instanceof Node && textStyleDropdownRef.current && textStyleDropdownRef.current.contains(related)) return;
               if (showTextStyleDropdown) scheduleHideTextStyleDropdown();
             }}
             title="Text style"
@@ -792,8 +791,8 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
               className="toolbar-text-style-dropdown"
               onMouseEnter={() => clearHideTimer()}
               onMouseLeave={(e) => {
-                const related = e.relatedTarget as Node | null;
-                if (related && textStyleButtonRef.current && textStyleButtonRef.current.contains(related)) return;
+                const related = e.relatedTarget;
+                if (related instanceof Node && textStyleButtonRef.current && textStyleButtonRef.current.contains(related)) return;
                 scheduleHideTextStyleDropdown();
               }}
               style={{
@@ -847,11 +846,11 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
             ref={downloadDropdownRef}
             className="download-menu"
             onMouseEnter={() => clearHideTimer()}
-            onMouseLeave={(e) => {
-              const related = e.relatedTarget as Node | null;
-              if (related && downloadButtonRef.current && downloadButtonRef.current.contains(related)) return;
-              setDownloadOpen(false);
-            }}
+              onMouseLeave={(e) => {
+                const related = e.relatedTarget;
+                if (related instanceof Node && downloadButtonRef.current && downloadButtonRef.current.contains(related)) return;
+                setDownloadOpen(false);
+              }}
             style={{
               position: 'fixed',
               top: downloadMenuPos.top,
@@ -888,8 +887,8 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
           className="toolbar-color-picker"
           onMouseEnter={() => clearHideTimer()}
           onMouseLeave={(e) => {
-            const related = e.relatedTarget as Node | null;
-            if (related && colorButtonRef.current && colorButtonRef.current.contains(related)) return;
+            const related = e.relatedTarget;
+            if (related instanceof Node && colorButtonRef.current && colorButtonRef.current.contains(related)) return;
             scheduleHideColorPicker();
           }}
           style={{
@@ -922,7 +921,7 @@ const Toolbar: React.FC<Props> = ({ zoom, setZoom, onUndo, onRedo, canUndo, canR
           <div style={{ borderTop: '1px solid #e5e7eb', margin: '4px 0', paddingTop: 4 }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', cursor: 'pointer', fontSize: 12, color: '#1a1a1a' }}>
               <Palette size={14} />
-              Custom Color
+              Select Color
               <input
                 type="color"
                 value={customColor}

@@ -167,9 +167,9 @@ export async function exportDOCX(resume: ResumeData, fileName: string): Promise<
       spacing: { before: 200 },
     });
 
-    const body = proj.description
+    const body = proj.description?.length
       ? new Paragraph({
-          children: [new TextRun({ text: stripHtml(proj.description), size: 22 })],
+          children: [new TextRun({ text: stripHtml(proj.description.join('\n')), size: 22 })],
           spacing: { after: 100 },
         })
       : null;

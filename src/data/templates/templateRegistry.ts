@@ -1,7 +1,10 @@
 import EuropeanProfessionalTemplate from '../../components/templates/EuropeanProfessionalTemplate';
+import ModernExecutiveTemplate from '../../components/templates/ModernExecutiveTemplate';
 import { ResumeData, Template, TemplateIndustry } from '../../types';
 import { createEuropeanProfessionalResume } from './europeanProfessional';
+import { createModernExecutiveResume } from './modernExecutive';
 import resumeSample from '../../assets/images/resume-sample.png';
+import resume2 from '../../assets/images/resume2.png';
 
 export interface TemplateRegistryEntry extends Template {
   industries: TemplateIndustry[];
@@ -21,11 +24,23 @@ export const templateRegistry: TemplateRegistryEntry[] = Object.freeze([{
   industries: ['Technology', 'Software Engineering', 'Business'],
   component: EuropeanProfessionalTemplate,
   createTemplate: createEuropeanProfessionalResume,
+}, {
+  id: 'modern-executive',
+  name: 'Modern Executive',
+  category: 'Executive',
+  isPremium: false,
+  description: 'Clean single-column resume with timeline, gold accents, and modern typography.',
+  tags: ['modern', 'executive', 'single-column', 'ats-friendly'],
+  accentColor: '#C9A961',
+  preview: resume2,
+  industries: ['Technology', 'Software Engineering', 'Business', 'Management'],
+  component: ModernExecutiveTemplate,
+  createTemplate: createModernExecutiveResume,
 }]) as unknown as TemplateRegistryEntry[];
 
-export const templateCategories = ['All', 'Professional'] as const;
+export const templateCategories = ['All', 'Professional', 'Executive'] as const;
 
-export const templateIndustries: TemplateIndustry[] = ['Technology', 'Software Engineering', 'Business'];
+export const templateIndustries: TemplateIndustry[] = ['Technology', 'Software Engineering', 'Business', 'Management'];
 
 export function getTemplateById(id: string): TemplateRegistryEntry | undefined {
   return templateRegistry.find((template) => template.id === id);
