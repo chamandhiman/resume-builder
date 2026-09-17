@@ -28,6 +28,8 @@ type SortOption = 'updated' | 'created' | 'name-asc' | 'name-desc';
 
 interface Props {
   onNavigate: (page: 'dashboard' | 'resumes' | 'editor') => void;
+  cloudResumes?: Array<{ id: string; title: string; templateId: string; updatedAt: string }>;
+  onRefreshCloudResumes?: () => void;
 }
 
 const toResumeData = (meta: ResumeMeta, base: ResumeData): ResumeData => {
@@ -40,11 +42,10 @@ const toResumeData = (meta: ResumeMeta, base: ResumeData): ResumeData => {
   };
 };
 
-const MyResumes: React.FC<Props> = ({ onNavigate }) => {
+const MyResumes: React.FC<Props> = ({ onNavigate, cloudResumes = [], onRefreshCloudResumes }) => {
   const { isAuthenticated, user } = useAuth();
   const { createNewBlankResume, replaceResume } = useResume();
-  const [cloudResumes, setCloudResumes] = useState<ResumeMeta[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [accessFilter, setAccessFilter] = useState<AccessFilter>('all');
@@ -52,28 +53,31 @@ const MyResumes: React.FC<Props> = ({ onNavigate }) => {
   const [sort, setSort] = useState<SortOption>('updated');
   const [importOpen, setImportOpen] = useState(false);
   const [revision, setRevision] = useState(0);
+  const pageSize = 20;
+  const [visibleCount, setVisibleCount] = useState(pageSize);
 
   const localResume = resumeStorage.load();
   const localList = resumeStorage.getList();
 
-  const loadCloudResumes = useCallback(async () => {
-    if (!isAuthenticated || !user) return;
+  const refresh = useCallback(async () => {
+    if (!isAuthenticated || !user) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const metas = await cloudResumeService.getCloudResumes(user.uid);
-      setCloudResumes(metas.map((m) => ({ id: m.id, title: m.title, templateId: m.templateId, updatedAt: m.updatedAt })));
+      await onRefreshCloudResumes?.();
     } catch {
       setError('Unable to load your resumes.');
-      setCloudResumes([]);
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated, user]);
+  }, [isAuthenticated, user, onRefreshCloudResumes]);
 
   useEffect(() => {
-    loadCloudResumes();
-  }, [loadCloudResumes]);
+    refresh();
+  }, [refresh]);
 
   const allResumes: ResumeMeta[] = useMemo(() => {
     const local = localList.map((r) => ({ id: r.id, title: r.name || r.title || 'Untitled', templateId: r.templateId || 'neon-pro', updatedAt: new Date(r.updatedAt).toISOString() }));
@@ -120,6 +124,13 @@ const MyResumes: React.FC<Props> = ({ onNavigate }) => {
     return result;
   }, [allResumes, search, accessFilter, templateFilter, sort]);
 
+  useEffect(() => {
+    setVisibleCount(pageSize);
+  }, [search, accessFilter, templateFilter, sort]);
+
+  const visibleResumes = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
+  const hasMore = visibleCount < filtered.length;
+
   const handleEdit = useCallback(async (meta: ResumeMeta) => {
     let resumeData = toResumeData(meta, localResume);
     if (isAuthenticated && user) {
@@ -154,13 +165,13 @@ const MyResumes: React.FC<Props> = ({ onNavigate }) => {
     const duplicated = { ...JSON.parse(JSON.stringify(resumeData)), id: newId, personalInfo: { ...resumeData.personalInfo, fullName: `${meta.title} (Copy)`, jobTitle: `${meta.title} (Copy)` }, updatedAt: new Date().toISOString() };
     if (isAuthenticated && user) {
       await cloudResumeService.createCloudResume(user.uid, duplicated);
-      loadCloudResumes();
+      refresh();
     } else {
       resumeStorage.save(duplicated);
       setRevision((r) => r + 1);
     }
     activityService.add({ type: 'resume_duplicated', label: 'Resume duplicated', description: meta.title });
-  }, [isAuthenticated, user, localResume, loadCloudResumes]);
+  }, [isAuthenticated, user, localResume, refresh]);
 
   const handleRename = useCallback(async (id: string, title: string) => {
     if (isAuthenticated && user) {
@@ -169,7 +180,7 @@ const MyResumes: React.FC<Props> = ({ onNavigate }) => {
         cloudData.personalInfo = { ...cloudData.personalInfo, fullName: title, jobTitle: title };
         cloudData.updatedAt = new Date().toISOString();
         await cloudResumeService.saveCloudResume(user.uid, cloudData);
-        loadCloudResumes();
+        refresh();
       }
     } else {
       const list = resumeStorage.getList();
@@ -187,20 +198,20 @@ const MyResumes: React.FC<Props> = ({ onNavigate }) => {
       }
     }
     activityService.add({ type: 'resume_updated', label: 'Resume renamed', description: title });
-  }, [isAuthenticated, user, loadCloudResumes]);
+  }, [isAuthenticated, user, refresh]);
 
   const handleDelete = useCallback(async (id: string) => {
     const meta = allResumes.find((r) => r.id === id);
     if (!meta) return;
     if (isAuthenticated && user) {
       await cloudResumeService.deleteCloudResume(user.uid, id);
-      loadCloudResumes();
+      refresh();
     } else {
       resumeStorage.delete(id);
       setRevision((r) => r + 1);
     }
     activityService.add({ type: 'resume_deleted', label: 'Resume deleted', description: meta.title });
-  }, [allResumes, isAuthenticated, user, loadCloudResumes]);
+  }, [allResumes, isAuthenticated, user, refresh]);
 
   const handleDownload = useCallback(async (meta: ResumeMeta) => {
     let resumeData = toResumeData(meta, localResume);
@@ -259,22 +270,14 @@ const MyResumes: React.FC<Props> = ({ onNavigate }) => {
       {error && (
         <div className="dashboard-empty">
           <p className="dashboard-empty-title">{error}</p>
-          <button className="btn btn-primary" onClick={loadCloudResumes}>Try Again</button>
+           <button className="btn btn-primary" onClick={refresh}>Try Again</button>
         </div>
       )}
 
       {!error && loading && (
-        <div className="resume-grid">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="resume-card resume-card-skeleton">
-              <div className="resume-card-preview skeleton" />
-              <div className="resume-card-body">
-                <div className="skeleton skeleton-title" />
-                <div className="skeleton skeleton-meta" />
-                <div className="skeleton skeleton-footer" />
-              </div>
-            </div>
-          ))}
+        <div className="resume-loading-state">
+          <div className="resume-loading-spinner" />
+          <p className="resume-loading-text">Please wait, loading your resumes...</p>
         </div>
       )}
 
@@ -283,25 +286,34 @@ const MyResumes: React.FC<Props> = ({ onNavigate }) => {
       )}
 
       {!error && !loading && filtered.length > 0 && (
-        <div className="resume-grid">
-          {filtered.map((resume) => (
-            <ResumeCard
-              key={resume.id}
-              resume={toResumeData(resume, localResume)}
-              onEdit={handleEdit}
-              onDuplicate={handleDuplicate}
-              onDelete={handleDelete}
-              onDownload={handleDownload}
-              onRename={handleRename}
-            />
-          ))}
-        </div>
+        <>
+          <div className="resume-grid">
+            {visibleResumes.map((resume) => (
+              <ResumeCard
+                key={resume.id}
+                resume={toResumeData(resume, localResume)}
+                onEdit={handleEdit}
+                onDuplicate={handleDuplicate}
+                onDelete={handleDelete}
+                onDownload={handleDownload}
+                onRename={handleRename}
+              />
+            ))}
+          </div>
+          {hasMore && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 24 }}>
+              <button className="btn btn-outline" onClick={() => setVisibleCount((c) => c + pageSize)} style={{ minHeight: 44, padding: '0 24px' }}>
+                Load More ({filtered.length - visibleCount} remaining)
+              </button>
+            </div>
+          )}
+        </>
       )}
 
       <ImportModal isOpen={importOpen} onClose={() => setImportOpen(false)} onImported={async (result) => {
         if (isAuthenticated && user) {
           await cloudResumeService.createCloudResume(user.uid, result.resume);
-          loadCloudResumes();
+          refresh();
         } else {
           resumeStorage.save(result.resume);
           setRevision((r) => r + 1);

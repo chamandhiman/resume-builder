@@ -62,6 +62,8 @@ const mockContextValue: Omit<ResumeContextValue, 'resume'> = {
   updateSection: noopAny,
   deleteSection: noopAny,
   reorderSections: noop,
+  toastMessage: null,
+  showToast: noopAny,
 };
 
 export const ResumePreviewProvider: React.FC<Props> = ({ children, data }) => {

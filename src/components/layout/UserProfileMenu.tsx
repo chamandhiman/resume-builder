@@ -6,6 +6,7 @@ import {
   Settings,
   LogOut,
   ChevronUp,
+  Trash2,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -17,10 +18,12 @@ interface Props {
   };
   onNavigate?: (page: string) => void;
   onSignOut: () => Promise<void>;
+  onDeleteAccount?: () => void;
 }
 
-const UserProfileMenu: React.FC<Props> = ({ user, onNavigate, onSignOut }) => {
+const UserProfileMenu: React.FC<Props> = ({ user, onNavigate, onSignOut, onDeleteAccount }) => {
   const [open, setOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -56,6 +59,11 @@ const UserProfileMenu: React.FC<Props> = ({ user, onNavigate, onSignOut }) => {
   const handleSignOut = async () => {
     setOpen(false);
     await onSignOut();
+  };
+
+  const handleDelete = () => {
+    setOpen(false);
+    setDeleteOpen(true);
   };
 
   return (
@@ -105,7 +113,7 @@ const UserProfileMenu: React.FC<Props> = ({ user, onNavigate, onSignOut }) => {
             <User size={14} />
             <span>Profile</span>
           </button>
-          <button type="button" className="user-profile-menu-item" role="menuitem" onClick={() => handleNav('profile-settings')}>
+          <button type="button" className="user-profile-menu-item" role="menuitem" onClick={() => handleNav('settings')}>
             <Settings size={14} />
             <span>Profile Settings</span>
           </button>
@@ -114,10 +122,16 @@ const UserProfileMenu: React.FC<Props> = ({ user, onNavigate, onSignOut }) => {
             <span>Billing & Plans</span>
           </button>
           <div className="user-profile-popover-divider" />
-          <button type="button" className="user-profile-menu-item user-profile-menu-item-danger" role="menuitem" onClick={handleSignOut}>
+          <button type="button" className="user-profile-menu-item" role="menuitem" onClick={handleSignOut}>
             <LogOut size={14} />
             <span>Sign Out</span>
           </button>
+          {onDeleteAccount && (
+            <button type="button" className="user-profile-menu-item user-profile-menu-item-danger" role="menuitem" onClick={handleDelete}>
+              <Trash2 size={14} />
+              <span>Delete account</span>
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -125,3 +139,4 @@ const UserProfileMenu: React.FC<Props> = ({ user, onNavigate, onSignOut }) => {
 };
 
 export default UserProfileMenu;
+

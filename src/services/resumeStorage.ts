@@ -6,6 +6,12 @@ const STORAGE_KEY = 'loveable_resume_data';
 const RESUMES_LIST_KEY = 'loveable_resumes_list';
 const RESUME_PREFIX = 'loveable_resume_';
 
+const dispatchStorageChange = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('resume-storage-changed'));
+  }
+};
+
 const storageKeyFor = (id: string) => `${RESUME_PREFIX}${id}`;
 
 export const resumeStorage = {
@@ -22,6 +28,7 @@ export const resumeStorage = {
         list.unshift(meta);
       }
       localStorage.setItem(RESUMES_LIST_KEY, JSON.stringify(list));
+      dispatchStorageChange();
     } catch {
       // ignore
     }
@@ -64,6 +71,7 @@ export const resumeStorage = {
       localStorage.removeItem(storageKeyFor(id));
       const list = this.getList().filter((r) => r.id !== id);
       localStorage.setItem(RESUMES_LIST_KEY, JSON.stringify(list));
+      dispatchStorageChange();
     } catch {
       // ignore
     }

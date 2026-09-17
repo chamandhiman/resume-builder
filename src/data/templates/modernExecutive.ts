@@ -1,6 +1,6 @@
 import { ResumeData, ResumeBlock, ResumeSection, generateId } from '../../types';
 import { deepCloneResume } from '../../utils/deepClone';
-import { certificationsBlock, educationBlock, experienceBlock, headingBlock, languagesBlock, personalInfoBlock, paragraphBlock, projectsBlock, skillsBlock, profileBlock, contactBlock, profileImageBlock, socialLinksBlock, summaryBlock } from '../../services/resumeBlocks';
+import { certificationsBlock, educationBlock, experienceBlock, headingBlock, languagesBlock, personalInfoBlock, paragraphBlock, projectsBlock, skillsBlock, profileImageBlock, socialLinksBlock, summaryBlock } from '../../services/resumeBlocks';
 
 const sections: ResumeSection[] = [
   ['summary', 'Summary'],
@@ -65,14 +65,12 @@ const sourceResume: ResumeData = {
 };
 
 sourceResume.blocks = [
-  profileBlock({ fullName: sourceResume.personalInfo.fullName, jobTitle: sourceResume.personalInfo.jobTitle }),
-  contactBlock({ email: sourceResume.personalInfo.email, phone: sourceResume.personalInfo.phone, location: sourceResume.personalInfo.location, linkedin: sourceResume.personalInfo.linkedin, github: sourceResume.personalInfo.github, website: sourceResume.personalInfo.website }),
   summaryBlock('Professional Summary', sourceResume.summary),
   experienceBlock(sourceResume.experience),
   educationBlock(sourceResume.education),
-  skillsBlock(sourceResume.skills),
   projectsBlock(sourceResume.projects),
   certificationsBlock(sourceResume.certifications),
+  skillsBlock(sourceResume.skills),
   languagesBlock([{ id: 'modern-lang-1', name: 'English', proficiency: 'Fluent' }, { id: 'modern-lang-2', name: 'Spanish', proficiency: 'Intermediate' }]),
   socialLinksBlock({ linkedin: 'linkedin.com/in/johndoe', github: 'github.com/johndoe', website: 'www.johndoe.dev' }),
 ].map((block) => {

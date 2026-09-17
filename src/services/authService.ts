@@ -1,5 +1,5 @@
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signInWithPopup, GoogleAuthProvider, signOut, sendPasswordResetEmail } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signInWithPopup, GoogleAuthProvider, signOut, sendPasswordResetEmail, deleteUser, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth';
+import { doc, getDoc, setDoc, serverTimestamp, deleteDoc, collection, getDocs, query, where } from 'firebase/firestore';
 import { getFirebaseAuth, getFirebaseDb, isFirebaseAvailable } from '../lib/firebase';
 
 export interface AuthUser {
@@ -18,6 +18,7 @@ export interface AuthService {
   signOut(): Promise<void>;
   sendPasswordResetEmail(email: string): Promise<void>;
   onAuthStateChanged(callback: (user: AuthUser | null) => void): () => void;
+  deleteAccount(password?: string): Promise<void>;
 }
 
 function mapFirebaseUser(user: any): AuthUser | null {
@@ -71,6 +72,31 @@ export const authService: AuthService = {
     if (!isFirebaseAvailable()) throw new Error('Firebase is not configured. Please add your Firebase credentials to use authentication.');
     const auth = getFirebaseAuth();
     await sendPasswordResetEmail(auth, email);
+  },
+
+  async deleteAccount(password?: string) {
+    if (!isFirebaseAvailable()) throw new Error('Firebase is not configured. Please add your Firebase credentials to use authentication.');
+    const auth = getFirebaseAuth();
+    const user = auth.currentUser;
+    if (!user) throw new Error('No authenticated user.');
+    if (password) {
+      const credential = EmailAuthProvider.credential(user.email!, password);
+      await reauthenticateWithCredential(user, credential);
+    }
+    const uid = user.uid;
+    const db = getFirebaseDb();
+    const collections = [
+      `users/${uid}/resumes`,
+      `users/${uid}/coverLetters`,
+      `users/${uid}/jobApplications`,
+    ];
+    for (const path of collections) {
+      const q = query(collection(db, path));
+      const snapshot = await getDocs(q);
+      const deletions = snapshot.docs.map((d: any) => deleteDoc(d.ref));
+      await Promise.all(deletions);
+    }
+    await deleteUser(user);
   },
 
   onAuthStateChanged(callback) {

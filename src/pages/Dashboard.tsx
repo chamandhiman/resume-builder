@@ -233,9 +233,12 @@ const Dashboard: React.FC<DashboardProps> = ({ onCreateNew, onImport, onEditResu
       <div className="dashboard-top-bar">
         <div className="dashboard-top-bar-left">
           <h1 className="dashboard-top-bar-title">Dashboard</h1>
-          <p className="dashboard-top-bar-subtitle">Welcome back, Alex! Here's what's happening with your resume journey.</p>
+       <div className="visible-mobile"><button className="btn btn-primary dashboard-create-btn" onClick={handleCreateNew}>
+            <Plus size={16} />
+            Create New
+          </button></div> 
         </div>
-        <div className="dashboard-top-bar-right">
+        {/* <div className="dashboard-top-bar-right">
           <div className="dashboard-search">
             <Search size={16} />
             <input type="text" placeholder="Search resumes..." aria-label="Search resumes" />
@@ -248,7 +251,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onCreateNew, onImport, onEditResu
             <Plus size={16} />
             Create New
           </button>
-        </div>
+        </div> */}
       </div>
 
       <DashboardHero onCreateNew={handleCreateNew} onBrowseTemplates={onBrowseTemplates} />

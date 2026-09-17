@@ -55,6 +55,11 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     await authService.sendPasswordResetEmail(email);
   }, []);
 
+  const deleteAccount = useCallback(async (password?: string) => {
+    await authService.deleteAccount(password);
+    setUser(null);
+  }, []);
+
   const value: AuthContextValue = {
     user,
     loading,
@@ -64,6 +69,7 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     signInWithGoogle,
     signOut,
     sendPasswordResetEmail,
+    deleteAccount,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -73,11 +73,33 @@ const Column: React.FC<{ blocks: ResumeBlock[]; allBlocks: ResumeBlock[]; column
 };
 
 const ModernExecutiveTemplate: React.FC<{ resume: ResumeData }> = ({ resume }) => {
-  const { updatePersonalInfo } = useResume();
+  const { updatePersonalInfo, addBlockAfter } = useResume();
   const blocks = resume.blocks || [];
   const personalInfo = resume.personalInfo || {};
 
   const [showAddMenu, setShowAddMenu] = useState(false);
+
+  const headerTypes = new Set(['profile', 'contact', 'profile-image', 'social-links']);
+  const mainTypes = new Set(['summary', 'experience', 'education', 'projects', 'certifications', 'custom-section']);
+  const footerTypes = new Set(['skills', 'languages']);
+
+  const headerBlocks = blocks.filter((b) => headerTypes.has(b.type));
+  const mainBlocks = blocks.filter((b) => mainTypes.has(b.type));
+  const footerBlocks = blocks.filter((b) => footerTypes.has(b.type));
+  const remainingBlocks = blocks.filter((b) => !headerTypes.has(b.type) && !mainTypes.has(b.type) && !footerTypes.has(b.type));
+
+  const renderBlocks = (items: ResumeBlock[]) =>
+    items.map((block) => {
+      const index = blocks.findIndex((candidate) => candidate.id === block.id);
+      return (
+        <EditableBlock
+          key={block.id}
+          block={styleModernBlock(block)}
+          onInsertBefore={(_, newBlock) => addBlockAfter(blocks[index - 1]?.id || 'start', styleModernBlock(newBlock))}
+          onInsertAfter={(_, newBlock) => addBlockAfter(block.id, styleModernBlock(newBlock))}
+        />
+      );
+    });
 
   return (
     <div className="modern-executive" style={{ minHeight: '1123px', background: '#ffffff', color: '#0f172a', fontFamily: 'Poppins, Arial, sans-serif', padding: '32px 36px' }}>
@@ -150,7 +172,12 @@ const ModernExecutiveTemplate: React.FC<{ resume: ResumeData }> = ({ resume }) =
         </span>
       </div>
 
-      <Column blocks={blocks.filter((b) => b.type !== 'profile' && b.type !== 'contact')} allBlocks={blocks} columnId="main-column" />
+      <div>{renderBlocks(mainBlocks)}</div>
+      {(footerBlocks.length > 0 || remainingBlocks.length > 0) && (
+        <div style={{ marginTop: 24 }}>
+          {renderBlocks([...footerBlocks, ...remainingBlocks])}
+        </div>
+      )}
     </div>
   );
 };

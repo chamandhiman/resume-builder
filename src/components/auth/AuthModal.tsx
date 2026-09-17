@@ -1,10 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { X } from 'lucide-react';
-import SignInForm from './SignInForm';
-import SignUpForm from './SignUpForm';
-import ForgotPasswordForm from './ForgotPasswordForm';
-
-type AuthView = 'signin' | 'signup' | 'forgot';
+import GoogleSignInForm from './GoogleSignInForm';
 
 interface Props {
   isOpen: boolean;
@@ -13,12 +9,9 @@ interface Props {
 }
 
 const AuthModal: React.FC<Props> = ({ isOpen, onClose, loginPrompt }) => {
-  const [view, setView] = useState<AuthView>('signin');
-
   if (!isOpen) return null;
 
   const handleClose = () => {
-    setView('signin');
     onClose();
   };
 
@@ -31,7 +24,7 @@ const AuthModal: React.FC<Props> = ({ isOpen, onClose, loginPrompt }) => {
 
         <div className="auth-modal-brand">
           <div className="auth-brand-content">
-            <h2 className="auth-brand-title">create your masterpiece</h2>
+            <h2 className="auth-brand-title">Create your masterpiece</h2>
             <p className="auth-brand-highlight">IT'S FREE</p>
             <div className="auth-brand-illustration">
               <svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -49,25 +42,7 @@ const AuthModal: React.FC<Props> = ({ isOpen, onClose, loginPrompt }) => {
         </div>
 
         <div className="auth-modal-form">
-          {view === 'signin' && (
-            <SignInForm
-              onToggleMode={() => setView('signup')}
-              onForgotPassword={() => setView('forgot')}
-              onClose={handleClose}
-            />
-          )}
-          {view === 'signup' && (
-            <SignUpForm
-              onToggleMode={() => setView('signin')}
-              onClose={handleClose}
-            />
-          )}
-          {view === 'forgot' && (
-            <ForgotPasswordForm
-              onBack={() => setView('signin')}
-              onClose={handleClose}
-            />
-          )}
+          <GoogleSignInForm onClose={handleClose} />
         </div>
       </div>
     </div>

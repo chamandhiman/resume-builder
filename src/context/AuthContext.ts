@@ -10,6 +10,7 @@ export interface AuthContextValue {
   signInWithGoogle: () => Promise<AuthUser>;
   signOut: () => Promise<void>;
   sendPasswordResetEmail: (email: string) => Promise<void>;
+  deleteAccount: (password?: string) => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

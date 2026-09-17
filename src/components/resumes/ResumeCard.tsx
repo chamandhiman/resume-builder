@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { Edit, Copy, Download, Trash2, MoreVertical, Check } from 'lucide-react';
 import { ResumeData } from '../../types';
 import { downloadHistoryService } from '../../services/downloadHistoryService';
@@ -26,6 +26,29 @@ const ResumeCard: React.FC<Props> = ({ resume, onEdit, onDuplicate, onDelete, on
   const [editingTitle, setEditingTitle] = useState(false);
   const safeDisplayTitle = sanitizeTitle(resume.personalInfo.fullName);
   const [titleValue, setTitleValue] = useState(safeDisplayTitle);
+  const deleteBtnRef = useRef<HTMLButtonElement | null>(null);
+  const deletePopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      const popover = deletePopoverRef.current;
+      const btn = deleteBtnRef.current;
+      if (popover && !popover.contains(target) && btn && !btn.contains(target)) {
+        setConfirmDelete(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setConfirmDelete(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [confirmDelete]);
 
   const template = getTemplateById(resume.templateId);
   const isPremium = template?.isPremium || false;
@@ -75,11 +98,23 @@ const ResumeCard: React.FC<Props> = ({ resume, onEdit, onDuplicate, onDelete, on
     setMenuOpen(false);
   }, [resume, onDelete, safeDisplayTitle]);
 
+  const deletePopoverStyle: React.CSSProperties = confirmDelete && deleteBtnRef.current
+    ? (() => {
+        const btnRect = deleteBtnRef.current.getBoundingClientRect();
+        return {
+          position: 'fixed',
+          bottom: window.innerHeight - btnRect.top + 8,
+          right: window.innerWidth - btnRect.right,
+          zIndex: 1100,
+        };
+      })()
+    : { display: 'none' };
+
   return (
     <>
       <div className="resume-card">
         <div className="resume-card-preview">
-          <ResumeThumbnail templateId={resume.templateId} accentColor={template?.accentColor} />
+          <ResumeThumbnail resume={resume} />
         </div>
         <div className="resume-card-body">
           <div className="resume-card-header">
@@ -111,10 +146,20 @@ const ResumeCard: React.FC<Props> = ({ resume, onEdit, onDuplicate, onDelete, on
                 <div className="resume-card-menu-dropdown">
                   <button onClick={handleDownload}><Download size={14} /> Download</button>
                   <button onClick={handleDuplicate}><Copy size={14} /> Duplicate</button>
-                  <button className="resume-card-menu-danger" onClick={() => setConfirmDelete(true)}><Trash2 size={14} /> Delete</button>
+                  <button className="resume-card-menu-danger" onClick={() => { setMenuOpen(false); setConfirmDelete(true); }}><Trash2 size={14} /> Delete</button>
                 </div>
               )}
             </div>
+            <button
+              ref={deleteBtnRef}
+              type="button"
+              className="btn btn-icon btn-ghost resume-card-delete-btn"
+              onClick={() => setConfirmDelete((prev) => !prev)}
+              aria-label="Delete resume"
+              title="Delete resume"
+            >
+              <Trash2 size={14} />
+            </button>
           </div>
           <div className="resume-card-meta">
             <span>{template?.name || resume.templateId}</span>
@@ -131,16 +176,14 @@ const ResumeCard: React.FC<Props> = ({ resume, onEdit, onDuplicate, onDelete, on
       </div>
 
       {confirmDelete && (
-        <div className="auth-modal-overlay" onClick={() => setConfirmDelete(false)}>
-          <div className="auth-modal" onClick={(e) => e.stopPropagation()}>
-            <h3 className="auth-title">Delete Resume</h3>
-            <p className="auth-subtitle">
-              Are you sure you want to delete "{safeDisplayTitle}"? This action cannot be undone.
-            </p>
-            <div className="modal-actions">
-              <button className="btn btn-outline" onClick={() => setConfirmDelete(false)}>Cancel</button>
-              <button className="btn btn-auth-primary" onClick={handleDelete}>Delete Resume</button>
-            </div>
+        <div ref={deletePopoverRef} className="resume-card-delete-popover" style={deletePopoverStyle}>
+          <div className="resume-card-delete-popover-title">Delete resume?</div>
+          <div className="resume-card-delete-popover-text">
+            Are you sure you want to delete &quot;{safeDisplayTitle}&quot;? This action cannot be undone.
+          </div>
+          <div className="resume-card-delete-popover-actions">
+            <button className="btn btn-outline btn-sm" onClick={() => setConfirmDelete(false)}>No</button>
+            <button className="btn btn-auth-primary btn-sm" onClick={handleDelete}>Yes</button>
           </div>
         </div>
       )}

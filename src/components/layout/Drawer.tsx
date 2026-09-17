@@ -10,28 +10,31 @@ import {
   CreditCard,
   Settings,
   X,
-  LogIn,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
 import UserProfileMenu from '../layout/UserProfileMenu';
 import { useAuth } from '../../hooks/useAuth';
+import DeleteAccountDialog from '../layout/DeleteAccountDialog';
 
 interface Props {
   open: boolean;
   onClose: () => void;
   onImportResume?: () => void;
   activeItem?: string;
-  onNavigate?: (page: 'dashboard' | 'resumes' | 'downloads' | 'templates' | 'categories' | 'cover-letters' | 'job-tracker' | 'editor') => void;
+  onNavigate?: (page: 'dashboard' | 'resumes' | 'downloads' | 'templates' | 'categories' | 'cover-letters' | 'job-tracker' | 'settings' | 'editor') => void;
   onOpenAuth?: () => void;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
+  onDeleteAccount?: () => void;
+  resumeCount?: number;
+  templateCount?: number;
 }
 
 const menuItems = [
   { icon: LayoutDashboard, label: 'Dashboard', id: 'dashboard' },
-  { icon: FileText, label: 'My Resumes', id: 'my-resumes' },
   { icon: Layout, label: 'Templates', id: 'templates' },
+  { icon: FileText, label: 'My Resumes', id: 'my-resumes' },
   { icon: Grid3x3, label: 'Categories', id: 'categories' },
   { icon: Mail, label: 'Cover Letters', id: 'cover-letters' },
   { icon: Briefcase, label: 'Job Tracker', id: 'job-tracker' },
@@ -43,8 +46,9 @@ const bottomMenuItems = [
   { icon: Settings, label: 'Settings', id: 'settings' },
 ];
 
-const Drawer: React.FC<Props> = ({ open, onClose, onImportResume, activeItem, onNavigate, onOpenAuth, collapsed = false, onToggleCollapse }) => {
+const Drawer: React.FC<Props> = ({ open, onClose, onImportResume, activeItem, onNavigate, onOpenAuth, collapsed = false, onToggleCollapse, onDeleteAccount, resumeCount, templateCount }) => {
   const { user, isAuthenticated, signOut } = useAuth();
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -66,7 +70,9 @@ const Drawer: React.FC<Props> = ({ open, onClose, onImportResume, activeItem, on
     if (id === 'categories' && onNavigate) onNavigate('categories');
     if (id === 'cover-letters' && onNavigate) onNavigate('cover-letters');
     if (id === 'job-tracker' && onNavigate) onNavigate('job-tracker');
+    if (id === 'settings' && onNavigate) onNavigate('settings');
     if (id === 'editor' && onNavigate) onNavigate('editor');
+    if (typeof window !== 'undefined' && window.innerWidth <= 768) onClose();
   };
 
   const handleProfileNav = (page: string) => {
@@ -76,7 +82,13 @@ const Drawer: React.FC<Props> = ({ open, onClose, onImportResume, activeItem, on
   };
 
   return (
-    <aside className={`drawer ${open ? 'drawer-open' : 'drawer-closed'} ${collapsed ? 'drawer-collapsed' : 'drawer-expanded'}`}>
+    <>
+      <div
+        className={`drawer-backdrop ${open ? 'drawer-backdrop-open' : ''}`}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <aside className={`drawer ${open ? 'drawer-open' : 'drawer-closed'} ${collapsed ? 'drawer-collapsed' : 'drawer-expanded'}`}>
       <div className="drawer-header">
         <div className="drawer-brand-mini">
           <span className="drawer-brand-dot" />
@@ -89,17 +101,25 @@ const Drawer: React.FC<Props> = ({ open, onClose, onImportResume, activeItem, on
 
       <div className="drawer-body">
         <nav className="drawer-nav">
-          {menuItems.map((item) => (
-            <button
-              key={item.id}
-              className={`drawer-nav-btn ${activeItem === item.id ? 'drawer-nav-btn-active' : ''}`}
-              onClick={() => handleNav(item.id)}
-              title={collapsed ? item.label : undefined}
-            >
-              <item.icon size={18} />
-              {!collapsed && <span>{item.label}</span>}
-            </button>
-          ))}
+          {menuItems.map((item) => {
+            const badge = item.id === 'my-resumes' && typeof resumeCount === 'number'
+              ? resumeCount
+              : item.id === 'templates' && typeof templateCount === 'number'
+                ? templateCount
+                : null;
+            return (
+              <button
+                key={item.id}
+                className={`drawer-nav-btn ${activeItem === item.id ? 'drawer-nav-btn-active' : ''}`}
+                onClick={() => handleNav(item.id)}
+                title={item.label}
+              >
+                <item.icon size={18} />
+                <span>{item.label}</span>
+                {badge !== null && <span className="drawer-nav-badge">{badge}</span>}
+              </button>
+            );
+          })}
         </nav>
 
         <div className="drawer-divider" />
@@ -110,36 +130,17 @@ const Drawer: React.FC<Props> = ({ open, onClose, onImportResume, activeItem, on
               key={item.id}
               className={`drawer-nav-btn ${activeItem === item.id ? 'drawer-nav-btn-active' : ''}`}
               onClick={() => handleNav(item.id)}
-              title={collapsed ? item.label : undefined}
+              title={item.label}
             >
               <item.icon size={18} />
-              {!collapsed && <span>{item.label}</span>}
+              <span>{item.label}</span>
             </button>
           ))}
         </nav>
       </div>
-
-      {isAuthenticated && user ? (
-        <div className="drawer-footer">
-          <UserProfileMenu
-            user={{
-              displayName: user.displayName,
-              email: user.email,
-              photoURL: user.photoURL,
-            }}
-            onNavigate={handleProfileNav}
-            onSignOut={signOut}
-          />
-        </div>
-      ) : (
-        <div className="drawer-footer">
-          <button className="drawer-signin-btn" onClick={onOpenAuth}>
-            <LogIn size={16} />
-            {!collapsed && <span>Sign In</span>}
-          </button>
-        </div>
-      )}
     </aside>
+    <DeleteAccountDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} />
+    </>
   );
 };
 

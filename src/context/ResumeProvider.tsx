@@ -132,6 +132,8 @@ export const ResumeProvider: React.FC<Props> = ({ children }) => {
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving'>('saved');
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [cloudMigrating, setCloudMigrating] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const sections = data.sections && data.sections.length > 0 ? data.sections : createDefaultSections();
   const blocks = data.blocks && data.blocks.length > 0 ? data.blocks : createEmptyBlocks();
@@ -641,11 +643,27 @@ export const ResumeProvider: React.FC<Props> = ({ children }) => {
     resumeStorage.save(normalizeResumeData(newData));
   }, [replaceData]);
 
+  const showToast = useCallback((message: string) => {
+    if (toastTimeout.current) clearTimeout(toastTimeout.current);
+    setToastMessage(message);
+    toastTimeout.current = setTimeout(() => {
+      setToastMessage(null);
+    }, 3000);
+  }, []);
+
   const createNewBlankResume = useCallback(() => {
+    const list = resumeStorage.getList();
+    if (list.length >= 10) {
+      const oldest = [...list].sort((a, b) => new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime())[0];
+      if (oldest) {
+        resumeStorage.delete(oldest.id);
+        showToast('Maximum 10 resumes allowed. Your oldest resume was removed automatically.');
+      }
+    }
     const blank = createBlankResumeData();
     replaceData(blank);
     resumeStorage.save(blank);
-  }, [replaceData]);
+  }, [replaceData, showToast]);
 
   const value: ResumeContextValue = useMemo(() => ({
     resume: data,
@@ -700,7 +718,9 @@ export const ResumeProvider: React.FC<Props> = ({ children }) => {
     updateSection,
     deleteSection,
     reorderSections,
-  }), [data, saveStatus, replaceResume, updatePersonalInfo, updateSummary, addExperience, updateExperience, deleteExperience, addEducation, updateEducation, deleteEducation, addSkill, updateSkill, deleteSkill, addProject, updateProject, deleteProject, addCertification, updateCertification, deleteCertification, addLanguage, updateLanguage, deleteLanguage, addCustomSection, updateCustomSection, deleteCustomSection, addCustomSectionItem, updateCustomSectionItem, deleteCustomSectionItem, setTemplateId, undo, redo, canUndo, canRedo, blocks, addBlockAfter, updateBlock, updateBlockContent, updateBlockStyle, deleteBlock, duplicateBlock, addItemToBlock, updateItemInBlock, deleteItemFromBlock, duplicateItemInBlock, reorderBlockItems, reorderBlocks, createNewBlankResume, sections, updateSection, deleteSection, reorderSections]);
+    toastMessage,
+    showToast,
+  }), [data, saveStatus, replaceResume, updatePersonalInfo, updateSummary, addExperience, updateExperience, deleteExperience, addEducation, updateEducation, deleteEducation, addSkill, updateSkill, deleteSkill, addProject, updateProject, deleteProject, addCertification, updateCertification, deleteCertification, addLanguage, updateLanguage, deleteLanguage, addCustomSection, updateCustomSection, deleteCustomSection, addCustomSectionItem, updateCustomSectionItem, deleteCustomSectionItem, setTemplateId, undo, redo, canUndo, canRedo, blocks, addBlockAfter, updateBlock, updateBlockContent, updateBlockStyle, deleteBlock, duplicateBlock, addItemToBlock, updateItemInBlock, deleteItemFromBlock, duplicateItemInBlock, reorderBlockItems, reorderBlocks, createNewBlankResume, sections, updateSection, deleteSection, reorderSections, toastMessage, showToast]);
 
   return (
     <ResumeContext.Provider value={value}>

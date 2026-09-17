@@ -54,6 +54,8 @@ export interface ResumeContextValue {
   updateSection: (id: string, patch: Partial<ResumeSection>) => void;
   deleteSection: (id: string) => void;
   reorderSections: (fromIndex: number, toIndex: number) => void;
+  toastMessage: string | null;
+  showToast: (message: string) => void;
 }
 
 export const ResumeContext = createContext<ResumeContextValue | null>(null);

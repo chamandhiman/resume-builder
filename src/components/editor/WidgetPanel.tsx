@@ -1,6 +1,6 @@
 import React, { useState, memo, useMemo, useRef, useCallback } from 'react';
 import { useDraggable } from '@dnd-kit/core';
-import { Search, ChevronLeft, ChevronRight, Plus, Type, FileText, List, ListOrdered, Minus, Square, Briefcase, GraduationCap, Wrench, FolderOpen, Award, Languages, User, Mail, Image, Link, Table } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, Plus, Type, FileText, List, ListOrdered, Minus, Square, Briefcase, GraduationCap, Wrench, FolderOpen, Award, Languages, User, Mail, Image, Link, Table, X } from 'lucide-react';
 import { useResume } from '../../hooks/useResume';
 import { ResumeBlockType, generateId } from '../../types';
 import { headingBlock, paragraphBlock, bulletBlock, dividerBlock, spacerBlock, customSectionBlock, tableBlock } from '../../services/resumeBlocks';
@@ -136,7 +136,12 @@ BasicItemRow.displayName = 'BasicItemRow';
 /* ------------------------------------------------------------------ */
 /*  Widget Panel                                                       */
 /* ------------------------------------------------------------------ */
-const WidgetPanel: React.FC = () => {
+interface WidgetPanelProps {
+  isMobileSheet?: boolean;
+  onMobileClose?: () => void;
+}
+
+const WidgetPanel: React.FC<WidgetPanelProps> = ({ isMobileSheet = false, onMobileClose }) => {
   const [isOpen, setIsOpen] = useState(true);
   const [view, setView] = useState<'categories' | 'variants'>('categories');
   const [selectedType, setSelectedType] = useState<ResumeBlockType | null>(null);
@@ -210,6 +215,9 @@ const WidgetPanel: React.FC = () => {
     setTimeout(() => {
       selectNode(`block-${newBlock.id}`, newBlock.type, newBlock.id);
     }, 50);
+    if (isMobileSheet && onMobileClose) {
+      onMobileClose();
+    }
   };
 
   const openCategory = (type: ResumeBlockType) => {
@@ -238,7 +246,7 @@ const WidgetPanel: React.FC = () => {
     }, 180);
   }, []);
 
-  if (!isOpen) {
+  if (!isOpen && !isMobileSheet) {
     return (
       <div className="widget-toggle">
         <button type="button" onClick={() => setIsOpen(true)} className="widget-toggle-btn" title="Open widgets">
@@ -248,12 +256,12 @@ const WidgetPanel: React.FC = () => {
     );
   }
 
-  return (
-    <div className="widget-panel">
+  const sheetContent = (
+    <>
       {/* Header */}
       <div className="widget-panel-header">
         <span className="widget-panel-title">Widgets</span>
-        <button type="button" onClick={() => setIsOpen(false)} className="widget-panel-close" title="Close panel">×</button>
+        <button type="button" onClick={() => { setIsOpen(false); if (onMobileClose) onMobileClose(); }} className="widget-panel-close" title="Close panel">×</button>
       </div>
 
       {/* Search */}
@@ -315,20 +323,71 @@ const WidgetPanel: React.FC = () => {
             <span className="widget-variant-subtitle">Choose a design</span>
           </div>
           <div className="widget-variant-list">
-            {selectedDef.variants.map((variant) => (
-              <VariantRow
-                key={variant.id}
-                type={selectedDef.type}
-                variant={variant}
-                onAdd={handleAddWidget}
-                onHover={handleVariantHover}
-                onLeave={handleVariantLeave}
-                isHovered={!!hoveredVariant && hoveredVariant.type === selectedDef.type && hoveredVariant.variantId === variant.id}
-              />
-            ))}
+            {selectedDef.variants.map((variant) => {
+              const isHovered = hoveredVariant?.type === selectedDef.type && hoveredVariant?.variantId === variant.id;
+              const anchorRef = useRef<HTMLDivElement | null>(null);
+
+              return (
+                <div
+                  key={variant.id}
+                  ref={(el) => { anchorRef.current = el; }}
+                  onMouseEnter={() => handleVariantHover(selectedDef.type, variant.id)}
+                  onMouseLeave={handleVariantLeave}
+                >
+                  <button
+                    type="button"
+                    className={`widget-variant-row ${isHovered ? 'widget-variant-row--active' : ''}`}
+                    onClick={() => {
+                      handleAddWidget(selectedDef.type, variant.id);
+                    }}
+                  >
+                    <span className="widget-variant-row-name">{variant.name}</span>
+                    <span className="widget-variant-row-arrow">›</span>
+                  </button>
+                  {isHovered && (
+                    <VariantPreviewPopover
+                      type={selectedDef.type}
+                      variantId={variant.id}
+                      anchorRef={anchorRef}
+                      onClose={handleVariantLeave}
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
+    </>
+  );
+
+  if (isMobileSheet) {
+    return (
+      <>
+        <div
+          className={`mobile-bottom-sheet-overlay ${isMobileSheet ? 'open' : ''}`}
+          onClick={onMobileClose}
+          aria-hidden="true"
+        />
+        <div className={`mobile-bottom-sheet ${isMobileSheet ? 'open' : ''}`} role="dialog" aria-label="Widgets">
+          <div className="mobile-bottom-sheet-handle" />
+          <div className="mobile-bottom-sheet-header">
+            <span className="mobile-bottom-sheet-title">Widgets</span>
+            <button type="button" onClick={onMobileClose} className="mobile-bottom-sheet-close" aria-label="Close widgets">
+              <X size={20} />
+            </button>
+          </div>
+          <div className="mobile-bottom-sheet-body">
+            {sheetContent}
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <div className="widget-panel">
+      {sheetContent}
     </div>
   );
 };
